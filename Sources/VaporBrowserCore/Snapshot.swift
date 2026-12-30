@@ -522,30 +522,64 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (!choice) return fail('No enabled option matches. Use an option value instead of its label.');
       }
 
+      // Capture the route before focus. The default button can sit outside the form.
+      const defaultButton = () => {
+        if (!form) return null;
+        for (const el of document.querySelectorAll('button,input[type="submit" i],input[type="image" i]')) {
+          if (el.form === form && (el.type === 'submit' || el.type === 'image')) return el;
+        }
+        return null;
+      };
+      const button = shouldSubmit ? defaultButton() : null;
+      const disabled = button?.matches(':disabled');
+      // Named controls can hide form.action and other properties. Use WebKit's getters
+      // to resolve relative destinations and normalize methods and encodings.
+      const route = () => {
+        const read = key => Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, key).get.call(form);
+        return [
+          button?.type, button?.name, button?.value,
+          button?.hasAttribute('formaction') ? button.formAction : read('action'),
+          button?.hasAttribute('formmethod') ? button.formMethod : read('method'),
+          button?.hasAttribute('formenctype') ? button.formEnctype : read('enctype'),
+          button?.hasAttribute('formtarget') ? button.formTarget :
+            Element.prototype.getAttribute.call(form, 'target') ?? document.querySelector('base[target]')?.target ?? '',
+          read('noValidate'), button?.formNoValidate
+        ];
+      };
+      const originalRoute = shouldSubmit && form ? route() : null;
+      const sameRoute = () => !originalRoute || (defaultButton() === button &&
+        button?.matches(':disabled') === disabled && route().every((value, i) => value === originalRoute[i]));
+      const routeChanged = phase => fail(phase + ' The form or submit button changed. Check the page before retrying.');
+
       // A page can submit while handling focus, a value change, or any part of Enter.
       // form.submit() skips the submit event. WebKit builds form data for that call and
       // for new FormData(form). Neither observation alone confirms that a request went out.
       let submitted = false;
       let builtData = false;
-      let otherSubmit = false;
-      let otherData = false;
+      let otherForm = false;
       let invalid = false;
+      let unsafeActivation;
       const observe = event => {
         if (event.type === 'invalid') {
           if (form && event.target.form === form && event.isTrusted) invalid = true;
         } else if (event.type === 'submit') {
+          // A click handler can stop propagation before Browser can defer activation.
+          if (unsafeActivation?.(event)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return;
+          }
           if (event.target === form) submitted = true;
-          else otherSubmit = true;
+          else otherForm = true;
         } else if (event.isTrusted) {
           if (event.target === form) builtData = true;
-          else otherData = true;
+          else otherForm = true;
         }
       };
-      const receipt = (phase, canceled = false) => {
+      const receipt = phase => {
         if (submitted) return done('submitted');
-        // A message editor can use a separate form. An unrelated form data read alone
-        // need not interrupt typing. If the page also canceled Enter, leave it in charge.
-        if (otherSubmit || (otherData && canceled)) {
+        // A separate form can send without canceling Enter. A read looks the same.
+        if (otherForm) {
           return fail(phase + ' The page may have sent data through another form. Check the page before retrying.');
         }
         if (builtData) return fail(phase + ' The page built form data and may have sent it. Check the page before retrying.');
@@ -569,6 +603,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (submitted) return fail('The form fired a submit event before typing. Check the page before continuing.');
         const focused = receipt('Typing did not start.');
         if (focused) return focused;
+        if (!sameRoute()) return routeChanged('Typing did not start.');
         if (!ready()) return changed();
         if (input) {
           if ((type === 'range' || type === 'color') && !acceptsText()) return changed();
@@ -590,7 +625,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           } catch (_) {
             inserted = false;
           }
-          if (!inserted && !submitted && !builtData && !otherSubmit) {
+          if (!inserted && !submitted && !builtData && !otherForm) {
             if (!ready()) return changed();
             target.textContent = text;
             target.dispatchEvent(new Event('input', { bubbles: true }));
@@ -605,12 +640,14 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         const beforeEnter = 'Typing started. Browser stopped before Enter.';
         const typed = receipt(beforeEnter);
         if (typed) return typed;
+        if (!sameRoute()) return routeChanged(beforeEnter);
         if (!intact() || (text && value === '')) return changed();
         if (input || choice) target.dispatchEvent(new Event('change', { bubbles: true }));
         if (!shouldSubmit) return done();
         await afterHandlers();
         const edited = receipt(beforeEnter);
         if (edited) return edited;
+        if (!sameRoute()) return routeChanged(beforeEnter);
         if (!intact()) return changed();
 
         const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
@@ -618,31 +655,17 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (focus !== target && !(editor && target.contains(focus))) {
           return fail('The field lost focus before Enter. Check the page before continuing.');
         }
-        // A send handler can disable or replace the button before the key comes up.
-        // The default button may sit outside the form and refer to it by ID.
-        const defaultButton = () => {
-          if (!form) return null;
-          for (const el of document.querySelectorAll('button,input[type="submit" i],input[type="image" i]')) {
-            if (el.form === form && (el.type === 'submit' || el.type === 'image')) return el;
-          }
-          return null;
-        };
-        const button = defaultButton();
-        const enabled = button && !button.matches(':disabled');
         let canceled = false;
         for (const event of ['keydown', 'keypress', 'keyup']) {
           // Canceling keydown suppresses keypress and the default action, but a page
           // can wait for the key to come up. Release it only on the original field.
           if (canceled && event === 'keypress') continue;
-          otherData = false;
           const accepted = target.dispatchEvent(new KeyboardEvent(event, enter));
           await afterHandlers();
           if (!accepted) canceled = true;
-          const result = receipt('Sent Enter.', canceled);
+          const result = receipt('Sent Enter.');
           if (result) return result;
-          if (defaultButton() !== button || (enabled && button.matches(':disabled'))) {
-            return fail('Sent Enter. The submit button changed. Check the page before retrying.');
-          }
+          if (!sameRoute()) return routeChanged('Sent Enter.');
           if (!intact() || document.activeElement !== focus) {
             if (canceled) return done('handled');
             return fail('Sent Enter. The field or focus changed. The page may have sent the text. Check the page before retrying.');
@@ -653,8 +676,51 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
         if (button?.matches(':disabled')) return fail('Sent Enter. The submit button is disabled. Check the page before retrying.');
         invalid = false;
-        HTMLFormElement.prototype.requestSubmit.call(form);
-        if (!submitted && !builtData) await afterHandlers();
+        if (button) {
+          // Give the default button its click, including page cancellation. Defer its
+          // native action through the page's queued edits before using it as submitter.
+          const click = new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window });
+          let deferred = false;
+          // A delegate can stop propagation or add a veto farther up the path.
+          // Follow the click so our listener runs after the page's handlers at each node.
+          let listening, path, index = 0;
+          const listen = node => {
+            if (listening) EventTarget.prototype.removeEventListener.call(listening, 'click', defer);
+            listening = node;
+            if (node) EventTarget.prototype.addEventListener.call(node, 'click', defer);
+          };
+          const defer = event => {
+            if (event !== click || event.defaultPrevented) return;
+            path ??= event.composedPath();
+            if (!event.cancelBubble && path[index + 1]) return listen(path[++index]);
+            event.preventDefault();
+            deferred = true;
+          };
+          const canActivate = () => intact() && document.activeElement === focus && sameRoute() && !button.matches(':disabled');
+          // A handler can call requestSubmit(button) during the click. WebKit runs the
+          // native action after dispatch ends, before the handler's queued send.
+          unsafeActivation = event => event.submitter === button &&
+            (click.eventPhase === Event.NONE || submitted || builtData || otherForm || !canActivate());
+          try {
+            listen(button);
+            button.dispatchEvent(click);
+          } finally {
+            listen(null);
+            unsafeActivation = undefined;
+          }
+          // A hidden click may have reached an earlier submit listener. Never replay it.
+          if (deferred) {
+            if (!submitted && !builtData && !otherForm) await afterHandlers();
+            const result = receipt('Sent Enter.');
+            if (result) return result;
+            if (invalid) return done('blocked');
+            if (!canActivate()) return fail('Sent Enter. The field or button changed. Check the page before retrying.');
+            HTMLFormElement.prototype.requestSubmit.call(form, button);
+          }
+        } else {
+          HTMLFormElement.prototype.requestSubmit.call(form);
+        }
+        if (!submitted && !builtData && !otherForm) await afterHandlers();
         return receipt('Sent Enter.') || (invalid ? done('blocked')
           : fail('Sent Enter. Browser could not confirm what the form did. Check the page before retrying.'));
       } finally {
