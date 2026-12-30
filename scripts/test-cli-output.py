@@ -136,7 +136,7 @@ def check_operations(server, home, url):
     key = "a" * 64
     target = ["sample.posts.read@1", "--profile", "work"]
 
-    def run(*args, reject=False, drop_reply=False):
+    def run(*args, reject=False, drop_reply=False, uncertain=False):
         server.commands = []
         server.drop_reply = drop_reply
         result = subprocess.run(
@@ -144,14 +144,17 @@ def check_operations(server, home, url):
             env={"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(home),
                  "VAPOR_BROWSER_URL": url, "VAPOR_TELEMETRY_DISABLED": "1"},
         )
-        if drop_reply:
-            assert result.returncode == 1 and b"Check the page" in result.stderr, (args, result.stderr)
-            assert len(server.commands) == 1 and "pointerClick" in server.commands[0], server.commands
-            return
+        if drop_reply or uncertain:
+            assert result.returncode == 1 and not result.stdout, (args, result)
+            assert b"Check the page" in result.stderr, (args, result.stderr)
+            assert len(server.commands) == 1, server.commands
+            return server.commands[0]
         if reject:
             assert not server.commands and result.returncode == 2, (args, result.returncode, server.commands)
             return
         assert result.returncode == 0 and len(server.commands) == 1, (args, result.stderr)
+        if args[0] == "type" and "submission" in server.data:
+            assert json.loads(result.stdout) == server.data, result.stdout
         return server.commands[0]
 
     for flags in [
@@ -172,7 +175,7 @@ def check_operations(server, home, url):
     ]:
         run("click", "tab_1", *flags, reject=True)
     # If a reply is lost after dispatch, neither resend the click nor try the other mode.
-    run("click", "tab_1", "@e1", "--epoch", "3", "--pointer", drop_reply=True)
+    assert "pointerClick" in run("click", "tab_1", "@e1", "--epoch", "3", "--pointer", drop_reply=True)
     for flags in [["@e1", "--epoch", "3", "--pointer"], ["--pointer", "@e1", "--epoch=3"]]:
         assert run("click", "tab_1", *flags) == {
             "pointerClick": {"tabId": "tab_1", "target": {"element": {"ref": "@e1", "epoch": 3}}}}
@@ -196,8 +199,21 @@ def check_operations(server, home, url):
         (["--epoch=3", "--", "--submit"], "--submit", False),
         (["--epoch=3", "--", "--url=literal"], "--url=literal", False),
     ]:
+        server.data = {"submission": "submitted"} if submit else {}
         assert run("type", "tab_1", "@e1", *flags) == {
             "type": {"tabId": "tab_1", "ref": "@e1", "text": text, "epoch": 3, "submit": submit}}
+
+    # A transport success without a recognized outcome cannot confirm a send.
+    send = ("type", "tab_1", "@e1", "", "3", "--submit")
+    expected = {"type": {"tabId": "tab_1", "ref": "@e1", "text": "", "epoch": 3, "submit": True}}
+    for outcome in ("submitted", "handled", "blocked", "none"):
+        server.data = {"submission": outcome}
+        assert run(*send) == expected
+    for reply in ({}, {"submission": None}, {"submission": True}, {"submission": "unknown"}):
+        server.data = reply
+        assert run(*send, uncertain=True) == expected
+    server.data = {}
+    assert run(*send, drop_reply=True) == expected
 
     def op(*args, reject=False):
         return run("op", *args, reject=reject)
