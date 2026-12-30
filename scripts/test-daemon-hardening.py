@@ -103,7 +103,7 @@ def check_type_submit(tab):
         assert reply["ok"], reply
         return reply["data"]["value"]
 
-    def install(control='<input name="q">', handler="", *, in_form=True):
+    def install(control='<input name="q">', handler="", *, in_form=True, native=False):
         html = f"<form>{control}</form>" if in_form else control
         assert evaluate("""(() => {
           document.body.innerHTML = """ + json.dumps(html) + """;
@@ -113,6 +113,10 @@ def check_type_submit(tab):
           window.edits = [];
           window.keys = [];
           if (form) form.addEventListener('submit', event => {
+            if (""" + json.dumps(native) + """) {
+              sends.push(event.submitter?.value);
+              return;
+            }
             event.preventDefault();
             sends.push(new FormData(form).get('q'));
           });
@@ -205,7 +209,8 @@ def check_type_submit(tab):
       document.body.append(other);
       field.onkeydown = () => new FormData(other);
     """))
-    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    assert not reply["ok"] and "another form" in str(reply) and not sent(), reply
+    assert evaluate("keys.length === 1")
     for cancel_key in ["", "e.preventDefault()"]:
         reply = type_into(install(handler=f"""
           const next = document.createElement('input');
@@ -277,9 +282,86 @@ def check_type_submit(tab):
     assert not reply["ok"] and "may have sent" in str(reply) and not sent(), reply
     reply = type_into(install(handler="""
       const other = document.body.appendChild(document.createElement('form'));
-      field.onkeydown = () => new FormData(other);
+      window.readCount = 0;
+      field.oninput = () => { new FormData(other); ++readCount; };
+    """), submit=False)
+    assert reply["ok"] and "submission" not in reply["data"] and not sent(), reply
+    assert evaluate("readCount === 1 && !keys.length && edits.join() === 'input,change'")
+
+    # The second form can send without a submit event or a canceled key.
+    for phase, key_count in [("input", 0), ("change", 0), ("keydown", 1), ("keypress", 2), ("keyup", 3), ("click", 3)]:
+        target = install(button, f"""
+          const other = document.body.appendChild(document.createElement('form'));
+          other.innerHTML = '<input type="hidden" name="q">';
+          const sink = document.createElement('iframe');
+          sink.hidden = true;
+          other.target = sink.name = 'otherSink';
+          document.body.append(sink);
+          other.action = '{fixture_root}/direct-other-{phase}';
+          const trigger = '{phase}' === 'click' ? form.querySelector('button') : field;
+          trigger.on{phase} = () => {{ other.elements.q.value = field.value; other.submit(); }};
+        """)
+        reply = type_into(target)
+        assert direct_seen["other-" + phase].wait(5), reply
+        assert direct_requests.count(f"/direct-other-{phase}?q=sample") == 1, direct_requests
+        assert not reply["ok"] and "another form" in str(reply) and not sent(), (phase, reply)
+        assert evaluate("keys.length") == key_count, (phase, reply)
+
+    # Route a native submission through the first associated button, including its name and value.
+    for route, element in [("preview", "<button>Preview</button>"), ("named", '<input type="submit">'),
+                           ("outside", "<button>Preview</button>")]:
+        target = install(handler=f"""
+          const sink = document.createElement('iframe');
+          sink.hidden = true;
+          form.target = sink.name = 'previewSink';
+          document.body.append(sink);
+          form.action = '{fixture_root}/direct-{"named" if route == "named" else "commit"}';
+          form.id = 'draft';
+          form.insertAdjacentHTML('beforeend', '{element}');
+          const button = form.lastElementChild;
+          button.name = 'mode';
+          button.value = 'preview';
+          if ('{route}' !== 'named') button.formAction = '{fixture_root}/direct-{route}';
+          if ('{route}' === 'outside') {{
+            button.setAttribute('form', form.id);
+            form.after(button);
+          }}
+          form.insertAdjacentHTML('afterend', '<button form="draft" type="button">Edit</button>');
+          window.clicks = 0;
+          button.onclick = () => ++clicks;
+        """, native=True)
+        reply = type_into(target)
+        assert sent() == ["preview"] and evaluate("clicks === 1"), (route, reply)
+        assert reply["data"]["submission"] == "submitted" and direct_seen[route].wait(5), (route, reply)
+        assert direct_requests.count(f"/direct-{route}?q=sample&mode=preview") == 1, direct_requests
+        assert not any(path.startswith("/direct-commit?") for path in direct_requests), direct_requests
+
+    for action in ["e.preventDefault()", "field.remove()", "field.value = ''", "queueMicrotask(() => field.remove())",
+                   "e.stopPropagation(); queueMicrotask(() => field.remove())",
+                   "e.stopImmediatePropagation(); field.remove()", "button.disabled = true"]:
+        reply = type_into(install(button, f"""
+          const button = form.querySelector('button');
+          window.clicks = 0;
+          button.onclick = e => {{ ++clicks; {action}; }};
+        """))
+        assert not reply["ok"] and "retry" in str(reply) and not sent(), (action, reply)
+        assert evaluate("clicks === 1")
+    reply = type_into(install(button, """
+      const button = form.querySelector('button');
+      button.disabled = true;
+      button.onclick = () => sends.push('disabled');
     """))
-    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    assert not reply["ok"] and "disabled" in str(reply) and not sent(), reply
+    for action in ["form.requestSubmit()", "queueMicrotask(() => form.requestSubmit())"]:
+        reply = type_into(install(button, f"form.querySelector('button').onclick = () => {{ {action}; }}"))
+        assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", (action, reply)
+    reply = type_into(install(button, """
+      window.invalidCount = 0;
+      field.pattern = '[0-9]+';
+      field.oninvalid = () => ++invalidCount;
+      form.querySelector('button').onclick = () => form.requestSubmit();
+    """))
+    assert not sent() and reply["data"]["submission"] == "blocked" and evaluate("invalidCount === 1"), reply
 
     for handler in [
         "",
@@ -573,7 +655,10 @@ def status_of(response):
 # --- Fixture site: an http page that tries to send its tab to file:, data: and javascript: URLs.
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
-direct_seen = {phase: threading.Event() for phase in ("input", "keydown", "capture", "invalid", "separate")}
+direct_seen = {phase: threading.Event() for phase in (
+    "input", "keydown", "capture", "invalid", "separate", "preview", "named", "outside", "commit",
+    "other-input", "other-change", "other-keydown", "other-keypress", "other-keyup", "other-click",
+)}
 direct_requests = []
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     secret = Path(home) / "secret.txt"

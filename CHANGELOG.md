@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.5
+
+- `type --submit` and `browser_type` use the form’s default button. If that button opens a preview, Browser sends the form to the preview with the button’s name and value. A click handler can cancel the submission.
+- Browser stops if a page builds data for another form while you type or press Enter. A page can do this to read the data or to send it. Check the page before trying again.
+
 ## 0.16.4
 
 - `type --submit` and `browser_type` stop before a second submission when the page builds form data. A page can also build that data to read a field. Check the page before trying again.
