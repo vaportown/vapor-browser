@@ -408,6 +408,32 @@ def check_type_submit(tab):
     '''))
     assert not reply["ok"] and not sent() and evaluate("keys.length") == 0, reply
 
+    # A listener installed before typing can send once and hide the submit event.
+    # Neither another key nor the default action may send a second copy.
+    for phase, expected, keys in [
+        ("focus", "before", 0), ("input", "sample", 0), ("change", "sample", 0),
+        ("keydown", "sample", 1), ("click", "sample", 3),
+    ]:
+        control = disabled if phase in ("input", "change") else preview
+        reply = type_into(install('<input name="q" value="before">' + control, setup + f"""
+          window.addEventListener('submit', event => {{
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            sends.push(field.value);
+          }}, {{ capture: true, once: true }});
+          {'button' if phase == 'click' else 'field'}.on{phase} = () => {{
+            button.disabled = false;
+            form.requestSubmit(button);
+          }};
+        """))
+        assert not reply["ok"] and "may have sent" in str(reply) and "retry" in str(reply), (phase, reply)
+        assert sent() == [expected] and evaluate("keys.length") == keys, (phase, sent())
+    reply = type_into(install(fields + disabled, setup + """
+      window.addEventListener('formdata', e => e.stopImmediatePropagation(), { capture: true, once: true });
+      field.oninput = () => { button.disabled = false; new FormData(form); };
+    """))
+    assert not reply["ok"] and "may have sent" in str(reply) and not sent() and evaluate("!keys.length"), reply
+
     # Equivalent absolute and relative destinations keep the same submission.
     reply = type_into(install(fields + preview, setup + """
       field.oninput = () => form.setAttribute('method', 'GET');
@@ -523,6 +549,24 @@ def check_type_submit(tab):
     assert reply["ok"] and sent() == ["#abcdef"], reply
     reply = type_into(install(slider, "field.onfocus = () => { field.max = '3'; }"), "4")
     assert not reply["ok"] and not sent() and evaluate("field.value === '2' && !edits.length && !keys.length"), reply
+
+    # An input handler can clamp or replace the value before Browser sends change.
+    for control, text, edit in [
+        (slider, "4", "field.max = '3'; field.value = field.value"),
+        (number, "4", "field.value = '3'"), (color, "#abcdef", "field.value = '#000000'"),
+        (number, "9007199254740992", "field.value = '9007199254740993'"),
+        (number, "0.1", "field.value = '0.10000000000000001'"),
+    ]:
+        for submitter in [preview, disabled]:
+            reply = type_into(install(control + submitter, setup + f"""
+              field.oninput = () => {{ button.disabled = false; {edit}; }};
+            """), text)
+            assert not reply["ok"] and not sent() and evaluate("!keys.length && edits.length === 1"), (control, reply)
+    for equivalent in ["2.50", "25e-1", ".25E1"]:
+        reply = type_into(install(number.replace("type", 'step="0.1" type'), """
+          field.oninput = () => { field.value = '2.5'; };
+        """), equivalent)
+        assert reply["ok"] and sent() == ["2.5"], reply
 
     # A page can handle Enter itself even if a native submission would omit this field.
     unnamed = '<input value="old">'

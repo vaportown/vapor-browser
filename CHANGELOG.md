@@ -2,9 +2,14 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.7
+
+- If a page handles a form event before `type --submit` or `browser_type` can confirm it, Browser stops. Check the page before you retry. The page may have sent the data.
+- Browser stops before Enter if an input handler changes a number, slider position, color, date, or time. Equivalent numbers such as `2.50` and `2.5` work.
+
 ## 0.16.6
 
-- `type --submit` and `browser_type` can press Send when typing enables the form’s original button. If the page adds or replaces the default button, changes its destination, or disables it again, Browser stops. Check the page before trying again.
+- `type --submit` and `browser_type` can press Send when typing enables the form’s original button. If the page adds or replaces the default button, changes its destination, or leaves it disabled at the next check, Browser stops. Check the page before trying again.
 
 ## 0.16.5
 
