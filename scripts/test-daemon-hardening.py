@@ -336,6 +336,62 @@ def check_type_submit(tab):
         assert direct_requests.count(f"/direct-{route}?q=sample&mode=preview") == 1, direct_requests
         assert not any(path.startswith("/direct-commit?") for path in direct_requests), direct_requests
 
+    # The same button can switch from preview to commit while a handler runs.
+    preview = '<button name="mode" value="preview" formaction="/preview">Preview</button>'
+    names = ("action", "target", "method", "enctype", "noValidate", "requestSubmit", "getAttribute")
+    fields = '<input name="q">' + ''.join(f'<input type="hidden" name="{name}">' for name in names)
+    setup = f"""
+      const base = document.body.appendChild(document.createElement('base'));
+      base.href = '{fixture_root}/draft/';
+      form.setAttribute('action', '/commit');
+      const button = form.querySelector('button,input[type=submit]');
+    """
+    for control, phase, change, keys in [
+        (preview, "click", "queueMicrotask(() => button.removeAttribute('formaction'))", 3),
+        (preview, "click", "e.stopImmediatePropagation(); button.formAction = '/commit'", 3),
+        (preview, "input", "button.name = 'publish'", 0),
+        (preview, "change", "button.value = 'commit'", 0),
+        (preview, "keydown", "button.formMethod = 'post'", 1),
+        (preview, "keypress", "button.formEnctype = 'text/plain'", 2),
+        (preview, "keyup", "button.formNoValidate = true", 3),
+        (preview, "click", "button.formTarget = '_blank'", 3),
+        ('<input type="submit" name="mode">', "keyup", "button.type = 'image'", 3),
+        ('<button disabled>Preview</button>', "input", "button.disabled = false", 0),
+        (preview.replace('/preview', 'preview'), "click", "base.href = '/other/'", 3),
+        ("", "focus", "form.setAttribute('action', '/other')", 0),
+        ("", "input", "form.setAttribute('method', 'post')", 0),
+        ("", "change", "form.setAttribute('enctype', 'text/plain')", 0),
+        ("", "keydown", "form.setAttribute('target', '_blank')", 1),
+        ("", "keypress", "form.setAttribute('novalidate', '')", 2),
+        ("", "keyup", "base.target = '_blank'", 3),
+    ]:
+        trigger = "button" if phase == "click" else "field"
+        reply = type_into(install(fields + control, setup + f"{trigger}.on{phase} = e => {{ {change}; }}"))
+        assert not reply["ok"] and not sent(), (phase, change, reply)
+        assert evaluate("keys.length") == keys, (phase, change, reply)
+        if phase == "focus":
+            assert evaluate("!edits.length && field.value === ''")
+
+    # Equivalent absolute and relative destinations keep the same submission.
+    reply = type_into(install(fields + preview, setup + """
+      field.oninput = () => form.setAttribute('method', 'GET');
+      button.onclick = () => { button.formAction = new URL('/preview', base.href).href; };
+    """))
+    assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+
+    # A delegate can stop the click and queue a send, or add a later veto at the window.
+    for action, expected in [
+        ("e.stopPropagation()", ["sample"]),
+        ("e.stopPropagation(); queueMicrotask(() => form.requestSubmit())", ["sample"]),
+        ("window.addEventListener('click', event => event.preventDefault(), {once: true})", []),
+    ]:
+        reply = type_into(install(button, f"form.onclick = e => {{ {action}; }}"))
+        assert sent() == expected, (action, reply, sent())
+        if expected:
+            assert reply["data"]["submission"] == "submitted", (action, reply)
+        else:
+            assert not reply["ok"] and "retry" in str(reply), reply
+
     for action in ["e.preventDefault()", "field.remove()", "field.value = ''", "queueMicrotask(() => field.remove())",
                    "e.stopPropagation(); queueMicrotask(() => field.remove())",
                    "e.stopImmediatePropagation(); field.remove()", "button.disabled = true"]:
