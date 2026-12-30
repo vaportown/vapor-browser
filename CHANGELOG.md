@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.16.6
+
+- `type --submit` and `browser_type` can press Send when typing enables the form’s original button. If the page adds or replaces the default button, changes its destination, or disables it again, Browser stops. Check the page before trying again.
+
 ## 0.16.5
 
 - `type --submit` and `browser_type` use the form’s default button. If that button opens a preview, Browser sends the form to the preview with the button’s name and value. A click handler can cancel the submission.

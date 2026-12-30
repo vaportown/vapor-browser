@@ -8,6 +8,7 @@ Covers page-initiated navigation to non-http(s) URLs, leaked tabs after a failed
 server-side screenshot writes, HTTP body framing, the connection cap, and MCP edge cases.
 Never touches the daemon on 7846 and only opens ephemeral, hidden tabs.
 """
+import argparse
 import http.server
 import json
 import os
@@ -23,7 +24,11 @@ import urllib.request
 
 from ports import free_port
 
-binary = Path(sys.argv[1]).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("binary", type=Path)
+parser.add_argument("--group", choices=("transport", "pages"))
+args = parser.parse_args()
+binary = args.binary.resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
 
 
@@ -363,7 +368,12 @@ def check_type_submit(tab):
         (preview, "keyup", "button.formNoValidate = true", 3),
         (preview, "click", "button.formTarget = '_blank'", 3),
         ('<input type="submit" name="mode">', "keyup", "button.type = 'image'", 3),
-        ('<button disabled>Preview</button>', "input", "button.disabled = false", 0),
+        ('<button disabled>Preview</button>', "focus", "button.disabled = false", 0),
+        ('<button disabled>Preview</button>', "keydown", "button.disabled = false", 1),
+        (preview, "input", "button.disabled = true", 0),
+        (preview, "input", "button.replaceWith(button.cloneNode(true))", 0),
+        (preview.replace('button ', 'button disabled '), "input",
+         "button.disabled = false; button.removeAttribute('formaction')", 0),
         (preview.replace('/preview', 'preview'), "click", "base.href = '/other/'", 3),
         ("", "focus", "form.setAttribute('action', '/other')", 0),
         ("", "input", "form.setAttribute('method', 'post')", 0),
@@ -378,6 +388,25 @@ def check_type_submit(tab):
         assert evaluate("keys.length") == keys, (phase, change, reply)
         if phase == "focus":
             assert evaluate("!edits.length && field.value === ''")
+
+    # A form can enable Send when text arrives. Keep the original submitter.
+    disabled = preview.replace('<button ', '<button disabled ')
+    for control, handler in [
+        (disabled, "field.oninput = () => { button.disabled = !field.value; }"),
+        (disabled, "field.oninput = () => queueMicrotask(() => { button.disabled = false; })"),
+        (disabled, "field.onchange = () => { button.disabled = false; }"),
+        ('<fieldset disabled>' + preview + '</fieldset>',
+         "field.oninput = () => { button.parentElement.disabled = false; }"),
+    ]:
+        reply = type_into(install(fields + control, setup + handler + '''
+          ;form.addEventListener('submit', e => sends.push(e.submitter === button && e.submitter.value));
+        '''))
+        assert sent() == ["sample", "preview"] and reply["data"]["submission"] == "submitted", reply
+    reply = type_into(install(fields + disabled, setup + '''
+      field.oninput = () => { button.disabled = false; };
+      field.onchange = () => { button.disabled = true; };
+    '''))
+    assert not reply["ok"] and not sent() and evaluate("keys.length") == 0, reply
 
     # Equivalent absolute and relative destinations keep the same submission.
     reply = type_into(install(fields + preview, setup + """
@@ -799,25 +828,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     environment = dict(os.environ, HOME=home, XDG_STATE_HOME=f"{home}/state")
     for key in ("VAPOR_BROWSER_URL", "VAPOR_BROWSER_SERVE_TOKEN", "VAPOR_BROWSER_TOKEN"):
         environment.pop(key, None)
-    log_path = Path(home) / "daemon.log"
-    log = log_path.open("w")
-    daemon = subprocess.Popen(
-        [str(binary), "serve", "--listen", f"127.0.0.1:{port}", "--idle-ttl", "0"],
-        env=environment, stdout=log, stderr=subprocess.STDOUT,
-    )
-    try:
-        deadline = time.monotonic() + 20
-        while True:
-            assert daemon.poll() is None, f"daemon exited early ({daemon.returncode}): {log_path.read_text()}"
-            try:
-                status, _, _ = request("GET", "/health")
-                if status == 200:
-                    break
-            except OSError:
-                pass
-            assert time.monotonic() < deadline, "daemon never answered /health"
-            time.sleep(0.2)
 
+    def check_transport():
         # --- MCP: GET /mcp is 405, parse errors carry "id": null.
         status, headers, _ = request("GET", "/mcp")
         assert status == 405 and headers.get("Allow") == "POST", (status, dict(headers))
@@ -908,6 +920,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert rpc({"listTabs": {}})["data"] == []
         print("PASS: a timeout after the page committed keeps the tab with a warning; before commit it closes it")
 
+    def check_pages():
         # --- Pages cannot send the agent's tab to file:, data: or javascript: URLs.
         opened = rpc({"openTab": {"url": f"{fixture_root}/index.html", "ephemeral": True}})
         assert opened["ok"], opened
@@ -1073,6 +1086,30 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         check_hidden_capture(tab)
         print("PASS: a hidden tab shows annotations for one capture without requesting animation frames")
         rpc({"closeTab": {"tabId": tab}})
+
+    log_path = Path(home) / "daemon.log"
+    log = log_path.open("w")
+    daemon = subprocess.Popen(
+        [str(binary), "serve", "--listen", f"127.0.0.1:{port}", "--idle-ttl", "0"],
+        env=environment, stdout=log, stderr=subprocess.STDOUT,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while True:
+            assert daemon.poll() is None, f"daemon exited early ({daemon.returncode}): {log_path.read_text()}"
+            try:
+                status, _, _ = request("GET", "/health")
+                if status == 200:
+                    break
+            except OSError:
+                pass
+            assert time.monotonic() < deadline, "daemon never answered /health"
+            time.sleep(0.2)
+
+        if args.group in (None, "transport"):
+            check_transport()
+        if args.group in (None, "pages"):
+            check_pages()
     except BaseException:
         log.flush()
         sys.stderr.write("\n--- vapor-browser daemon.log tail ---\n")

@@ -531,7 +531,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         return null;
       };
       const button = shouldSubmit ? defaultButton() : null;
-      const disabled = button?.matches(':disabled');
+      let disabled = button?.matches(':disabled');
       // Named controls can hide form.action and other properties. Use WebKit's getters
       // to resolve relative destinations and normalize methods and encodings.
       const route = () => {
@@ -547,8 +547,15 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         ];
       };
       const originalRoute = shouldSubmit && form ? route() : null;
-      const sameRoute = () => !originalRoute || (defaultButton() === button &&
-        button?.matches(':disabled') === disabled && route().every((value, i) => value === originalRoute[i]));
+      // Typing can enable Send. Accept that change on the original button
+      // during input or change, then keep its enabled state through Enter.
+      const sameRoute = (afterEdit = false) => {
+        if (!originalRoute) return true;
+        if (defaultButton() !== button || !route().every((value, i) => value === originalRoute[i])) return false;
+        const current = button?.matches(':disabled');
+        if (afterEdit && disabled && current === false) disabled = false;
+        return current === disabled;
+      };
       const routeChanged = phase => fail(phase + ' The form or submit button changed. Check the page before retrying.');
 
       // A page can submit while handling focus, a value change, or any part of Enter.
@@ -640,14 +647,14 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         const beforeEnter = 'Typing started. Browser stopped before Enter.';
         const typed = receipt(beforeEnter);
         if (typed) return typed;
-        if (!sameRoute()) return routeChanged(beforeEnter);
+        if (!sameRoute(true)) return routeChanged(beforeEnter);
         if (!intact() || (text && value === '')) return changed();
         if (input || choice) target.dispatchEvent(new Event('change', { bubbles: true }));
         if (!shouldSubmit) return done();
         await afterHandlers();
         const edited = receipt(beforeEnter);
         if (edited) return edited;
-        if (!sameRoute()) return routeChanged(beforeEnter);
+        if (!sameRoute(true)) return routeChanged(beforeEnter);
         if (!intact()) return changed();
 
         const enter = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true };
