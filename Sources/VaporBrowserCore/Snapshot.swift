@@ -697,7 +697,10 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
             deferred = true;
           };
           const canActivate = () => intact() && document.activeElement === focus && sameRoute() && !button.matches(':disabled');
-          unsafeActivation = event => event.submitter === button && (submitted || builtData || otherForm || !canActivate());
+          // A handler can call requestSubmit(button) during the click. WebKit runs the
+          // native action after dispatch ends, before the handler's queued send.
+          unsafeActivation = event => event.submitter === button &&
+            (click.eventPhase === Event.NONE || submitted || builtData || otherForm || !canActivate());
           try {
             listen(button);
             button.dispatchEvent(click);
@@ -705,7 +708,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
             listen(null);
             unsafeActivation = undefined;
           }
-          // If the page hid the click from the listener, WebKit may have sent the form.
+          // A hidden click may have reached an earlier submit listener. Never replay it.
           if (deferred) {
             if (!submitted && !builtData && !otherForm) await afterHandlers();
             const result = receipt('Sent Enter.');

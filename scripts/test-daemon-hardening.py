@@ -289,7 +289,9 @@ def check_type_submit(tab):
     assert evaluate("readCount === 1 && !keys.length && edits.join() === 'input,change'")
 
     # The second form can send without a submit event or a canceled key.
-    for phase, key_count in [("input", 0), ("change", 0), ("keydown", 1), ("keypress", 2), ("keyup", 3), ("click", 3)]:
+    for phase, key_count in [
+        ("input", 0), ("change", 0), ("keydown", 1), ("keypress", 2), ("keyup", 3), ("click", 3), ("hidden", 3),
+    ]:
         target = install(button, f"""
           const other = document.body.appendChild(document.createElement('form'));
           other.innerHTML = '<input type="hidden" name="q">';
@@ -298,8 +300,13 @@ def check_type_submit(tab):
           other.target = sink.name = 'otherSink';
           document.body.append(sink);
           other.action = '{fixture_root}/direct-other-{phase}';
-          const trigger = '{phase}' === 'click' ? form.querySelector('button') : field;
-          trigger.on{phase} = () => {{ other.elements.q.value = field.value; other.submit(); }};
+          const send = () => {{ other.elements.q.value = field.value; other.submit(); }};
+          if ('{phase}' === 'hidden') {{
+            form.onclick = e => {{ e.stopImmediatePropagation(); queueMicrotask(send); }};
+          }} else {{
+            const trigger = '{phase}' === 'click' ? form.querySelector('button') : field;
+            trigger.on{phase} = send;
+          }}
         """)
         reply = type_into(target)
         assert direct_seen["other-" + phase].wait(5), reply
@@ -384,6 +391,10 @@ def check_type_submit(tab):
         ("e.stopPropagation()", ["sample"]),
         ("e.stopPropagation(); queueMicrotask(() => form.requestSubmit())", ["sample"]),
         ("window.addEventListener('click', event => event.preventDefault(), {once: true})", []),
+        ("e.stopImmediatePropagation()", []),
+        ("e.stopImmediatePropagation(); e.preventDefault()", []),
+        ("e.stopImmediatePropagation(); queueMicrotask(() => form.requestSubmit())", ["sample"]),
+        ("e.stopImmediatePropagation(); queueMicrotask(() => { e.target.value = 'commit'; })", []),
     ]:
         reply = type_into(install(button, f"form.onclick = e => {{ {action}; }}"))
         assert sent() == expected, (action, reply, sent())
@@ -391,6 +402,17 @@ def check_type_submit(tab):
             assert reply["data"]["submission"] == "submitted", (action, reply)
         else:
             assert not reply["ok"] and "retry" in str(reply), reply
+
+    # An explicit submission inside the handler must reach the page before the click returns.
+    reply = type_into(install(button, """
+      form.onclick = e => {
+        e.stopImmediatePropagation();
+        form.requestSubmit(e.target);
+        window.sentDuringClick = sends.length;
+      };
+    """))
+    assert sent() == ["sample"] and evaluate("sentDuringClick === 1"), reply
+    assert reply["data"]["submission"] == "submitted", reply
 
     for action in ["e.preventDefault()", "field.remove()", "field.value = ''", "queueMicrotask(() => field.remove())",
                    "e.stopPropagation(); queueMicrotask(() => field.remove())",
@@ -713,7 +735,7 @@ fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
 direct_seen = {phase: threading.Event() for phase in (
     "input", "keydown", "capture", "invalid", "separate", "preview", "named", "outside", "commit",
-    "other-input", "other-change", "other-keydown", "other-keypress", "other-keyup", "other-click",
+    "other-input", "other-change", "other-keydown", "other-keypress", "other-keyup", "other-click", "other-hidden",
 )}
 direct_requests = []
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
