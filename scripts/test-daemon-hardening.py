@@ -215,7 +215,10 @@ def check_type_submit(tab):
         """))
         assert not sent() and evaluate("keys.length === 1 && document.activeElement !== field"), reply
     button = '<input name="q"><button>Send</button>'
-    for change in ["button.disabled = true", "button.remove()", "button.replaceWith(button.cloneNode(true))"]:
+    for change in [
+        "button.disabled = true", "button.remove()", "button.replaceWith(button.cloneNode(true))",
+        "button.type = 'button'", "button.before(button.cloneNode(true))",
+    ]:
         for cancel_key in ["", "e.preventDefault()"]:
             reply = type_into(install(button, f"""
               const button = form.querySelector('button');
@@ -226,6 +229,13 @@ def check_type_submit(tab):
             assert not reply["ok"] and "retry" in str(reply), reply
     reply = type_into(install(button, cancel + "field.onkeyup = () => form.requestSubmit()"))
     assert sent() == ["sample"] and reply["data"]["submission"] == "submitted", reply
+    for control, expected in [('<input name="q">', 1), (button, 2)]:
+        reply = type_into(install(control, """
+          field.onkeydown = e => { e.preventDefault(); form.append(document.createElement('button')); };
+          field.onkeyup = () => form.requestSubmit();
+        """))
+        assert evaluate("keys.length") == expected, reply
+        assert sent() == ([] if expected == 1 else ["sample"]), reply
     reply = type_into(install(handler="""
       window.addEventListener('submit', e => {
         e.stopImmediatePropagation();

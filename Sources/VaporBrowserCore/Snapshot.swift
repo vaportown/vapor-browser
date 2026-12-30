@@ -640,7 +640,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           if (!accepted) canceled = true;
           const result = receipt('Sent Enter.', canceled);
           if (result) return result;
-          if (button && (!button.isConnected || button.form !== form || (enabled && button.matches(':disabled')))) {
+          if (defaultButton() !== button || (enabled && button.matches(':disabled'))) {
             return fail('Sent Enter. The submit button changed. Check the page before retrying.');
           }
           if (!intact() || document.activeElement !== focus) {
@@ -651,7 +651,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (canceled) return done('handled');
         if (editor || !form) return done('none');
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
-        if (defaultButton()?.matches(':disabled')) return fail('Sent Enter. The submit button is disabled. Check the page before retrying.');
+        if (button?.matches(':disabled')) return fail('Sent Enter. The submit button is disabled. Check the page before retrying.');
         invalid = false;
         HTMLFormElement.prototype.requestSubmit.call(form);
         if (!submitted && !builtData) await afterHandlers();
