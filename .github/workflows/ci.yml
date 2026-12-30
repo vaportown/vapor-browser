@@ -155,7 +155,10 @@ jobs:
           binary = sys.argv[1]
           suites = [
               (["python3", "-u", "scripts/test-daemon-profiles.py", binary], 120),
-              (["python3", "-u", "scripts/test-daemon-hardening.py", binary], 300),
+              # Run the two 20 s navigation deadlines beside the page checks.
+              # Each group has its own daemon, home directory, and fixture site.
+              (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "transport"], 120),
+              (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "pages"], 300),
               (["python3", "-u", "scripts/test-session-history.py", binary], 240),
               (["python3", "-u", "scripts/test-site-capabilities.py", binary], 300),
           ]

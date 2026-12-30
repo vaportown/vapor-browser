@@ -8,6 +8,7 @@ Covers page-initiated navigation to non-http(s) URLs, leaked tabs after a failed
 server-side screenshot writes, HTTP body framing, the connection cap, and MCP edge cases.
 Never touches the daemon on 7846 and only opens ephemeral, hidden tabs.
 """
+import argparse
 import http.server
 import json
 import os
@@ -23,7 +24,11 @@ import urllib.request
 
 from ports import free_port
 
-binary = Path(sys.argv[1]).resolve()
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("binary", type=Path)
+parser.add_argument("--group", choices=("transport", "pages"))
+args = parser.parse_args()
+binary = args.binary.resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
 
 
@@ -823,25 +828,8 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     environment = dict(os.environ, HOME=home, XDG_STATE_HOME=f"{home}/state")
     for key in ("VAPOR_BROWSER_URL", "VAPOR_BROWSER_SERVE_TOKEN", "VAPOR_BROWSER_TOKEN"):
         environment.pop(key, None)
-    log_path = Path(home) / "daemon.log"
-    log = log_path.open("w")
-    daemon = subprocess.Popen(
-        [str(binary), "serve", "--listen", f"127.0.0.1:{port}", "--idle-ttl", "0"],
-        env=environment, stdout=log, stderr=subprocess.STDOUT,
-    )
-    try:
-        deadline = time.monotonic() + 20
-        while True:
-            assert daemon.poll() is None, f"daemon exited early ({daemon.returncode}): {log_path.read_text()}"
-            try:
-                status, _, _ = request("GET", "/health")
-                if status == 200:
-                    break
-            except OSError:
-                pass
-            assert time.monotonic() < deadline, "daemon never answered /health"
-            time.sleep(0.2)
 
+    def check_transport():
         # --- MCP: GET /mcp is 405, parse errors carry "id": null.
         status, headers, _ = request("GET", "/mcp")
         assert status == 405 and headers.get("Allow") == "POST", (status, dict(headers))
@@ -932,6 +920,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert rpc({"listTabs": {}})["data"] == []
         print("PASS: a timeout after the page committed keeps the tab with a warning; before commit it closes it")
 
+    def check_pages():
         # --- Pages cannot send the agent's tab to file:, data: or javascript: URLs.
         opened = rpc({"openTab": {"url": f"{fixture_root}/index.html", "ephemeral": True}})
         assert opened["ok"], opened
@@ -1097,6 +1086,30 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         check_hidden_capture(tab)
         print("PASS: a hidden tab shows annotations for one capture without requesting animation frames")
         rpc({"closeTab": {"tabId": tab}})
+
+    log_path = Path(home) / "daemon.log"
+    log = log_path.open("w")
+    daemon = subprocess.Popen(
+        [str(binary), "serve", "--listen", f"127.0.0.1:{port}", "--idle-ttl", "0"],
+        env=environment, stdout=log, stderr=subprocess.STDOUT,
+    )
+    try:
+        deadline = time.monotonic() + 20
+        while True:
+            assert daemon.poll() is None, f"daemon exited early ({daemon.returncode}): {log_path.read_text()}"
+            try:
+                status, _, _ = request("GET", "/health")
+                if status == 200:
+                    break
+            except OSError:
+                pass
+            assert time.monotonic() < deadline, "daemon never answered /health"
+            time.sleep(0.2)
+
+        if args.group in (None, "transport"):
+            check_transport()
+        if args.group in (None, "pages"):
+            check_pages()
     except BaseException:
         log.flush()
         sys.stderr.write("\n--- vapor-browser daemon.log tail ---\n")
