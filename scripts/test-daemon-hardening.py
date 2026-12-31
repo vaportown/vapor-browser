@@ -26,7 +26,7 @@ from ports import free_port
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path)
-parser.add_argument("--group", choices=("transport", "pages", "editing", "requests"))
+parser.add_argument("--group", choices=("transport", "pages", "enter", "buttons", "editing", "requests"))
 args = parser.parse_args()
 binary = args.binary.resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
@@ -101,6 +101,10 @@ def check_conditional_route(tab):
 
 
 # spec[verify identity.local.not-needed]
+def run_page_group(group):
+    return args.group in (None, "pages", group)
+
+
 def check_type_submit(tab):
     """Count page sends in the hidden tab. Route native sends to an isolated frame."""
     def evaluate(expression):
@@ -141,15 +145,23 @@ def check_type_submit(tab):
 
     on_enter = "field.onkeydown = e => { e.preventDefault(); form.requestSubmit(); }"
     number = '<input type="number" name="q" value="12">'
-    if args.group != "requests":
-        check_editing(tab, evaluate, install, sent, type_into, on_enter, number)
-        print("PASS: typing preserves rejected values and respects page handling of Enter")
-    if args.group != "editing":
+    button = '<input name="q"><button>Send</button>'
+
+    if run_page_group("enter"):
+        check_enter(tab, evaluate, install, sent, type_into, on_enter, button)
+        print("PASS: Enter respects page handlers and sends at most once")
+    if run_page_group("buttons"):
+        check_buttons(evaluate, install, sent, type_into, button)
+        print("PASS: typing respects the original submit button")
+    if run_page_group("editing"):
+        check_editing(evaluate, install, sent, type_into, on_enter, number)
+        print("PASS: typing preserves rejected values")
+    if run_page_group("requests"):
         check_requests(tab, evaluate, install, sent, type_into, on_enter, number)
         print("PASS: native form requests preserve the intended value and destination")
 
 
-def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
+def check_enter(tab, evaluate, install, sent, type_into, on_enter, button):
     # Both public callers must report the observed outcome, including a canceled Enter.
     target = install(handler=on_enter)
     cli = subprocess.run(
@@ -287,7 +299,6 @@ def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
           field.onkeyup = () => sends.push('wrong field');
         """))
         assert not sent() and evaluate("keys.length === 1 && document.activeElement !== field"), reply
-    button = '<input name="q"><button>Send</button>'
     for change in [
         "button.disabled = true", "button.remove()", "button.replaceWith(button.cloneNode(true))",
         "button.type = 'button'", "button.before(button.cloneNode(true))",
@@ -411,16 +422,23 @@ def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
         assert direct_requests.count(f"/direct-{route}?q=sample&mode=preview") == 1, direct_requests
         assert not any(path.startswith("/direct-commit?") for path in direct_requests), direct_requests
 
-    # The same button can switch from preview to commit while a handler runs.
+
+def preview_button():
     preview = '<button name="mode" value="preview" formaction="/preview">Preview</button>'
-    names = ("action", "target", "method", "enctype", "noValidate", "requestSubmit", "getAttribute")
-    fields = '<input name="q">' + ''.join(f'<input type="hidden" name="{name}">' for name in names)
     setup = f"""
       const base = document.body.appendChild(document.createElement('base'));
       base.href = '{fixture_root}/draft/';
       form.setAttribute('action', '/commit');
       const button = form.querySelector('button,input[type=submit]');
     """
+    return preview, preview.replace('<button ', '<button disabled '), setup
+
+
+def check_buttons(evaluate, install, sent, type_into, button):
+    # The same button can switch from preview to commit while a handler runs.
+    preview, disabled, setup = preview_button()
+    names = ("action", "target", "method", "enctype", "noValidate", "requestSubmit", "getAttribute")
+    fields = '<input name="q">' + ''.join(f'<input type="hidden" name="{name}">' for name in names)
     for control, phase, change, keys in [
         (preview, "click", "queueMicrotask(() => button.removeAttribute('formaction'))", 3),
         (preview, "click", "e.stopImmediatePropagation(); button.formAction = '/commit'", 3),
@@ -453,7 +471,6 @@ def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
             assert evaluate("!edits.length && field.value === ''")
 
     # A form can enable Send when text arrives. Keep the original submitter.
-    disabled = preview.replace('<button ', '<button disabled ')
     for control, handler in [
         (disabled, "field.oninput = () => { button.disabled = !field.value; }"),
         (disabled, "field.oninput = () => queueMicrotask(() => { button.disabled = false; })"),
@@ -579,6 +596,9 @@ def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
     """))
     assert not reply["ok"] and sent() == ["before"] and evaluate("!edits.length && !keys.length"), reply
 
+
+def check_editing(evaluate, install, sent, type_into, on_enter, number):
+    preview, disabled, setup = preview_button()
     slider = '<input type="range" name="q" min="0" max="10" value="2">'
     color = '<input type="color" name="q" value="#123456">'
     select = '<select name="q"><option value="L">London</option><option value="T">Tokyo</option></select>'
@@ -1374,10 +1394,10 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert opened["ok"], opened
         tab = opened["data"]["tabId"]
 
-        if args.group != "requests":
+        if run_page_group("editing"):
             check_navigation(tab)
         check_type_submit(tab)
-        if args.group != "editing":
+        if run_page_group("buttons"):
             check_pointer_click(tab)
             print("PASS: hidden custom controls receive one page-local pointer click and stop on interruption")
             check_hidden_capture(tab)
@@ -1559,7 +1579,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
 
         if args.group in (None, "transport"):
             check_transport()
-        if args.group in (None, "pages", "editing", "requests"):
+        if args.group != "transport":
             check_pages()
     except BaseException:
         log.flush()

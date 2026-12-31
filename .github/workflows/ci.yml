@@ -158,8 +158,10 @@ jobs:
               # Run the two 20 s navigation deadlines beside the page checks.
               # Each group has its own daemon, home directory, and fixture site.
               (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "transport"], 120),
-              # Run 52919626983 on 2026-12-31 hit 300 s during typing. Keep the
-              # deadline and run native form requests on their own fixture.
+              # Both page groups hit 300 s in run 52999445819. Split the
+              # 1,500 daemon calls across four fixtures with the same limit.
+              (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "enter"], 300),
+              (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "buttons"], 300),
               (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "editing"], 300),
               (["python3", "-u", "scripts/test-daemon-hardening.py", binary, "--group", "requests"], 300),
               (["python3", "-u", "scripts/test-session-history.py", binary], 240),
