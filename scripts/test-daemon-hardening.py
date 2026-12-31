@@ -715,35 +715,164 @@ def check_type_submit(tab):
     reply = type_into(install(number, "field.oninput = () => field.value = '3'"), "4", submit=False)
     assert reply["ok"] and not sent() and evaluate("field.value === '3' && edits.join() === 'input,change' && !keys.length")
 
-    # Submit listeners run after the last opportunity to stop. Inspect the native
-    # data, including changes made by formdata listeners, without replaying.
-    for phase, handler, query in [
-        ("omit", "form.onsubmit = () => { field.disabled = true; }", "k=kept"),
-        ("empty", "form.onsubmit = () => { field.value = ''; }", "q=&k=kept"),
-        ("rewrite", "form.onformdata = event => event.formData.set('q', 'edited')", "q=edited&k=kept"),
-        ("duplicate", "form.onformdata = e => { e.formData.set('q','other'); e.formData.append('q','sample'); }",
-         "q=other&k=kept&q=sample"),
-        ("appended", "form.onformdata = e => e.formData.append('q','other')", "q=sample&k=kept&q=other"),
-        ("repeated", "form.insertAdjacentHTML('beforeend', '<input type=hidden name=q value=other>')",
-         "q=sample&k=kept&q=other"),
-        ("intact", "", "q=sample&k=kept"),
+    # Count network requests separately from submit events. A late change can happen
+    # in a noncancelable formdata listener. Only a deliberate correction may send it.
+    sibling = """
+        document.body.insertAdjacentHTML('beforeend', '<iframe hidden name="second"></iframe>' +
+          '<form target="sink"><input name=q value=edited><input name=k value=kept>' +
+          '<button formtarget="second">Send</button></form>');
+        const other = document.forms[1];
+        other.method = form.method;
+        other.action = form.action;
+        form.addEventListener('submit', () => other.requestSubmit(other.lastElementChild), {once:true});
+        form.addEventListener('formdata', e => e.formData.set('q','edited'), {once:true});
+    """
+    expected = {}
+    for method in ("get", "post"):
+        for phase, handler in [
+            ("omit", """
+                form.addEventListener('submit', () => field.disabled = true, {once:true});
+                form.onformdata = () => field.disabled = false;
+            """),
+            ("empty", "form.addEventListener('submit', () => field.value = '', {once:true})"),
+            ("rewrite", "form.addEventListener('formdata', e => e.formData.set('q','edited'), {once:true})"),
+            ("duplicate", """
+                form.addEventListener('formdata', e => {
+                  e.formData.set('q','other');
+                  e.formData.append('q','sample');
+                }, {once:true});
+            """),
+            ("appended", "form.addEventListener('formdata', e => e.formData.append('q','other'), {once:true})"),
+            ("sibling", sibling),
+            ("renamed-sibling", sibling + """
+                const [a, b] = document.querySelectorAll('iframe');
+                a.contentWindow.name = 'second';
+                b.contentWindow.name = 'sink';
+            """),
+            ("sending", """
+                form.addEventListener('submit', e => {
+                  e.submitter.value = 'Sending';
+                  field.value = '';
+                }, {once:true});
+            """),
+            ("implicit", """
+                form.removeAttribute('target');
+                form.addEventListener('formdata', e => e.formData.delete('q'), {once:true});
+            """),
+            ("loaded", """
+                document.querySelector('iframe').src = '/second.html';
+                form.addEventListener('formdata', e => e.formData.delete('q'), {once:true});
+            """),
+            ("read", """
+                form.addEventListener('formdata', e => {
+                  e.formData.delete('q');
+                  queueMicrotask(() => new FormData(form));
+                }, {once:true});
+            """),
+            ("empty-read", """
+                form.addEventListener('submit', () => {
+                  field.value = '';
+                  queueMicrotask(() => new FormData(form));
+                }, {once:true});
+            """),
+            ("top-empty-read", """
+                form.removeAttribute('target');
+                form.addEventListener('submit', () => {
+                  field.value = '';
+                  queueMicrotask(() => new FormData(form));
+                }, {once:true});
+            """),
+            ("top-read", """
+                form.removeAttribute('target');
+                form.addEventListener('formdata', e => {
+                  e.formData.delete('q');
+                  queueMicrotask(() => new FormData(form));
+                }, {once:true});
+            """),
+            ("top", """
+                form.removeAttribute('target');
+                form.addEventListener('formdata', e => e.formData.set('q','changed'), {once:true});
+            """),
+            ("canceled", """
+                form.addEventListener('submit', e => { e.preventDefault(); new FormData(form); }, {once:true});
+                form.addEventListener('formdata', e => {
+                  e.formData.delete('q');
+                  queueMicrotask(() => e.formData.set('q','sample'));
+                }, {once:true});
+            """),
+            ("repeated", "form.insertAdjacentHTML('beforeend','<input type=hidden name=q value=other>')"),
+            ("intact", ""),
+        ]:
+            path = f"/guard-{method}-{phase}"
+            rows = expected[path] = []
+            controls = '<input name="q"><input type="hidden" name="k" value="kept">'
+            if phase != "implicit":
+                controls += '<button>Send</button>'
+            target = install(controls, f"""
+              document.body.insertAdjacentHTML('beforeend','<iframe hidden name="sink"></iframe>');
+              form.target = 'sink';
+              form.method = '{method}';
+              form.action = '{path}';
+              {handler};
+            """, native=True)
+            if phase == "loaded":
+                loaded = "document.querySelector('iframe').contentDocument?.title === 'Second'"
+                for _ in range(100):
+                    if evaluate(loaded):
+                        break
+                    time.sleep(.02)
+                assert evaluate(loaded), path
+            reply = type_into(target)
+            assert len(sent()) == 1 and evaluate("!field.disabled"), (path, reply)
+            if phase in ("intact", "repeated"):
+                assert reply["data"]["submission"] == "submitted", (path, reply)
+                rows.append("q=sample&k=kept" + ("&q=other" if phase == "repeated" else ""))
+            else:
+                if phase.endswith("sibling"):
+                    # Same method, route and bytes as the vetoed send, but a different destination frame.
+                    rows.append("q=edited&k=kept")
+                reason = "may have sent" if phase == "canceled" else "stopped the form submission"
+                assert not reply["ok"] and reason in str(reply), (path, reply)
+                with guard_changed:
+                    assert guard_changed.wait_for(lambda: len(guard_rows.get(path, [])) >= len(rows), 5)
+                    assert guard_rows.get(path, []) == rows, (path, guard_rows)
+                    if phase.endswith("sibling"):
+                        assert guard_changed.wait_for(lambda: path in guard_frames, 5), path
+                        assert guard_frames[path] == ["second"], guard_frames
+                snapshot = rpc({"snapshot": {"tabId": tab}})["data"]
+                target.update(ref=snapshot["elements"][0]["ref"], epoch=snapshot["epoch"])
+                correction = type_into(target, "corrected")
+                assert correction["data"]["submission"] == "submitted" and len(sent()) == 2, (path, correction)
+                rows.append("q=corrected&k=kept")
+            with guard_changed:
+                assert guard_changed.wait_for(lambda: len(guard_rows.get(path, [])) >= len(rows), 5), path
+                assert guard_rows == expected, (path, guard_rows)
+                assert all(frames == ["second"] for frames in guard_frames.values()), guard_frames
+
+    # A second native POST can replace the pending navigation without
+    # another submit event. Leave the page's corrected request alone.
+    for phase, value, query in [
+        ("same", "corrected", ""), ("restored", "sample", ""), ("query", "corrected", "?next=1")
     ]:
-        target = install('<input name="q"><input type="hidden" name="k" value="kept"><button>Send</button>', f"""
-          const frame = document.createElement('iframe');
-          frame.hidden = true;
-          frame.name = 'sink';
-          document.body.append(frame);
-          form.target = frame.name;
-          form.action = '{fixture_root}/direct-{phase}';
-          {handler};
+        path = f"/guard-post-replacement-{phase}"
+        target = install('<input name="q"><input type="hidden" name="k" value="kept">', f"""
+          form.method = 'post';
+          form.action = '{path}';
+          form.addEventListener('formdata', e => {{
+            e.formData.delete('q');
+            queueMicrotask(() => {{
+              field.value = '{value}';
+              form.action += '{query}';
+              form.submit();
+            }});
+          }}, {{once:true}});
         """, native=True)
         reply = type_into(target)
-        assert direct_seen[phase].wait(5), (phase, reply)
-        assert [p for p in direct_requests if p.startswith(f"/direct-{phase}?")] == [f"/direct-{phase}?{query}"], direct_requests
-        if phase in ("repeated", "intact"):
-            assert reply["data"]["submission"] == "submitted", reply
-        else:
-            assert not reply["ok"] and "may have sent" in str(reply), (phase, reply)
+        assert not reply["ok"] and "may have sent" in str(reply) and len(sent()) == 1, (path, reply)
+        expected[path + query] = [f"q={value}&k=kept"]
+        with guard_changed:
+            assert guard_changed.wait_for(lambda: path + query in guard_rows, 5), path
+            assert guard_rows == expected, (path, guard_rows)
 
     # Let the daemon finish, then withhold the reply. A second POST would
     # repeat a submission the page already received.
@@ -1002,11 +1131,14 @@ def status_of(response):
 fixture_port = free_port()
 fixture_root = f"http://127.0.0.1:{fixture_port}"
 direct_seen = {phase: threading.Event() for phase in (
-    "fetch", "omit", "empty", "rewrite", "duplicate", "appended", "repeated", "intact",
+    "fetch",
     "input", "keydown", "capture", "invalid", "separate", "preview", "named", "outside", "commit",
     "other-input", "other-change", "other-keydown", "other-keypress", "other-keyup", "other-click", "other-hidden",
 )}
 direct_requests = []
+guard_changed = threading.Condition()
+guard_rows = {}
+guard_frames = {}
 with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
     secret = Path(home) / "secret.txt"
     secret.write_text("VAPOR-SECRET-FILE-CONTENTS\n")
@@ -1028,7 +1160,42 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         def log_message(self, *_args):
             pass
 
+        def record_form(self, path, data):
+            with guard_changed:
+                guard_rows.setdefault(path, []).append(data)
+                guard_changed.notify_all()
+            if path.endswith("-sibling") and data == "q=edited&k=kept":
+                # Prove which frame received the otherwise indistinguishable request.
+                body = b"<script>fetch('/received' + location.pathname + '?' + window.name)</script>"
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self.send_response(204)
+            self.end_headers()
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            if not self.path.startswith("/guard-post-") or not 0 <= length <= 4096:
+                self.send_error(400)
+                return
+            self.record_form(self.path, self.rfile.read(length).decode("ascii"))
+
         def do_GET(self):
+            if self.path.startswith("/received/guard-"):
+                path, _, frame = self.path.removeprefix("/received").partition("?")
+                with guard_changed:
+                    guard_frames.setdefault(path, []).append(frame)
+                    guard_changed.notify_all()
+                self.send_response(204)
+                self.end_headers()
+                return
+            if self.path.startswith("/guard-get-"):
+                path, _, query = self.path.partition("?")
+                self.record_form(path, query)
+                return
             for phase, seen in direct_seen.items():
                 if self.path.startswith("/direct-" + phase + "?"):
                     direct_requests.append(self.path)

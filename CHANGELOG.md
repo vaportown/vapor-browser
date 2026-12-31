@@ -2,6 +2,10 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.17.1
+
+- With `type --submit` and `browser_type`, Browser can stop a form submission when the page changes the typed value before WebKit sends it. If Browser cannot confirm what happened, check the page before retrying.
+
 ## 0.17.0
 
 - Find site profiles by their favicons in the sidebar. **Automatic** uses that profile’s local cache, bundled logos, and meaningful symbols or initials. It keeps your manual choices.
