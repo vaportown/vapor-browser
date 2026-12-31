@@ -259,11 +259,11 @@
     },
     "switch-browser-profiles": {
       "title": "Switch between a page and a request in the same window",
-      "start": "Use full Xcode. This offscreen window has a temporary WebKit store, two sample profiles, and no agent connection.",
+      "start": "Use full Xcode. This offscreen window has a temporary WebKit store, sample profiles, and no agent connection.",
       "steps": [
         {
           "action": "Open the browser.",
-          "expect": "The profile list includes Personal and both agent profiles. History, Settings, and Connect agents share the sidebar.",
+          "expect": "Personal and work have distinct symbols. GitHub and Hacker News have site logos. The unfamiliar profile shows its initial.",
           "image": "browser-profiles.png"
         },
         {
@@ -277,8 +277,8 @@
           "image": "browser-compact-profiles.png"
         },
         {
-          "action": "Click the icon beside work in a compact window and choose Chart.",
-          "expect": "The grid offers 64 icons. Choosing one updates work and keeps the personal tab open.",
+          "action": "Click the icon beside work, choose Chart, then reopen the picker and choose Automatic.",
+          "expect": "The grid offers 64 symbols. Automatic restores the briefcase and keeps the personal tab open.",
           "image": "browser-icon-picker.png"
         },
         {
@@ -300,6 +300,8 @@
         "Sources/VaporBrowserUI/WorkspaceChrome.swift",
         "Sources/VaporBrowserUI/ProfileIconPicker.swift",
         "Sources/VaporBrowserUI/ProfileBadges.swift",
+        "Sources/VaporBrowserUI/ProfileSite.swift",
+        "Sources/VaporBrowserCore/HistoryIcon.swift",
         "Sources/VaporBrowserUI/BrowserWelcomeView.swift",
         "Tests/VaporBrowserUITests/BrowserWorkspaceTests.swift"
       ]

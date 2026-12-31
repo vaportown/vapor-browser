@@ -130,6 +130,28 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         XCTAssertFalse(chrome.buttons.last?.toolTip?.contains("Needs you") == true)
     }
 
+    func testMatchingProfileFaviconReplacesOnlyItsIconWithoutOpeningATab() async throws {
+        NativeTestApplication.start()
+        let workspace = BrowserWorkspace(offscreen: true)
+        workspace.profiles = ["example.com", "work"]
+        workspace.show()
+        defer { workspace.hide() }
+        let chrome = workspace.chrome
+        let initial = try XCTUnwrap(chrome.iconButtons[1])
+        let original = try XCTUnwrap(initial.image)
+        let other = try XCTUnwrap(chrome.iconButtons[2]?.image)
+        let icon = try XCTUnwrap(HistoryIcon(rgba: Data(repeating: 255, count: 4096)))
+        workspace.recordProfileIcon(icon, for: "example.com", url: try XCTUnwrap(URL(string: "https://elsewhere.com")))
+        XCTAssertTrue(initial.image === original)
+        workspace.recordProfileIcon(icon, for: "example.com", url: try XCTUnwrap(URL(string: "https://example.com")))
+        XCTAssertTrue(chrome.iconButtons[1] === initial)
+        XCTAssertFalse(initial.image === original)
+        XCTAssertTrue(chrome.iconButtons[2]?.image === other)
+        XCTAssertEqual(workspace.badges.artwork(for: .named("example.com")), .favicon(icon))
+        XCTAssertEqual(workspace.selected?.profile, .personal)
+        XCTAssertEqual(workspace.tabs.count, 1)
+    }
+
     // spec[verify ui.button.icon]
     func testChooseProfileIconFromSidebarWithoutOpeningTheProfile() async throws {
         NativeTestApplication.start()
@@ -147,6 +169,8 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         let picker = try XCTUnwrap(sheet.contentView as? ProfileIconPicker)
         XCTAssertFalse(sheet.canBecomeKey)
         XCTAssertEqual(picker.symbols.count, 64)
+        XCTAssertTrue(picker.automatic.selected)
+        XCTAssertFalse(picker.symbols.contains(where: \.selected))
         XCTAssertTrue(picker.bounds.contains(picker.domain.frame))
         if let output = ProcessInfo.processInfo.environment["VLINT_WALK_DIR"] {
             try NativeCheckpoint.write(view: picker, to: URL(fileURLWithPath: output).appendingPathComponent("browser-icon-picker.png"))
@@ -157,6 +181,16 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         while workspace.window.attachedSheet != nil, ContinuousClock.now < deadline { await Task.yield() }
         XCTAssertNil(workspace.window.attachedSheet)
         XCTAssertEqual(workspace.iconName(for: .named("work")), "chart")
+        XCTAssertTrue(workspace.currentDesktop === personal)
+        try XCTUnwrap(workspace.chrome.iconButtons[1]).performClick(nil)
+        let next = try XCTUnwrap(workspace.window.attachedSheet?.contentView as? ProfileIconPicker)
+        XCTAssertFalse(next.automatic.selected)
+        XCTAssertEqual(next.symbols.filter(\.selected).first?.accessibilityLabel(), "Chart")
+        next.automatic.performClick(nil)
+        let resetDeadline = ContinuousClock.now + .seconds(2)
+        while workspace.window.attachedSheet != nil, ContinuousClock.now < resetDeadline { await Task.yield() }
+        XCTAssertNil(workspace.window.attachedSheet)
+        XCTAssertEqual(workspace.iconName(for: .named("work")), "auto")
         XCTAssertTrue(workspace.currentDesktop === personal)
         XCTAssertEqual(workspace.tabs.count, 1)
     }
@@ -235,14 +269,17 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         workspace.configureDesktop = { $0.makeSettingsView = { _ in NSView() } }
         var requested = false
         workspace.allowAgents = { requested = true }
-        workspace.profiles = ["default", "work"]
+        workspace.profiles = ["default", "github-work", "hn", "notes.example.com", "work"]
         workspace.show()
         defer { workspace.hide() }
         let window = workspace.window
         let personal = try XCTUnwrap(workspace.currentDesktop)
         workspace.chrome.layoutSubtreeIfNeeded()
         XCTAssertTrue(workspace.chrome.showsSidebar)
-        XCTAssertEqual(workspace.chrome.rows.count, 3)
+        XCTAssertEqual(workspace.chrome.rows.count, 6)
+        XCTAssertEqual(workspace.badges.artwork(for: .named("github-work")), .mark("github"))
+        XCTAssertEqual(workspace.badges.artwork(for: .named("hn")), .mark("hackernews"))
+        XCTAssertEqual(workspace.chrome.iconButtons[2]?.image?.size, NSSize(width: 20, height: 20))
         let welcome = try XCTUnwrap(personal.home.welcome)
         XCTAssertFalse(welcome.isHidden)
         welcome.action.performClick(nil)

@@ -224,6 +224,11 @@ gerrit.svg from icons/gerrit.svg
 ghostty.svg from icons/ghostty.svg
 percy.svg from icons/percy.svg
 substack.svg from icons/substack.svg
+posthog.svg from icons/posthog.svg
+proton.svg from icons/proton.svg
+protonmail.svg from icons/protonmail.svg
+stripe.svg from icons/stripe.svg
+wechat.svg from icons/wechat.svg
 wezterm.svg from icons/wezterm.svg
 
 # CC0 1.0 Universal

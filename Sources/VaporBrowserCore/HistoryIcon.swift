@@ -28,8 +28,19 @@ package struct HistoryIcon: Sendable, Equatable {
                                                     Double(bytes[offset + 2]) / 255)
             }
         }
-        // A full-bleed image brings its own background.
-        needsLightPlate = covered > 0 && covered < Self.side * Self.side * 9 / 10 && luminance / Double(covered) < 0.08
+        // The charcoal tile has luminance near 0.026. Below 0.18, even a
+        // mid-grey mark falls short of 3:1. Full-bleed icons supply a background.
+        needsLightPlate = covered > 0 && covered < Self.side * Self.side * 9 / 10 && luminance / Double(covered) < 0.18
+    }
+
+    /// A site must be eligible for history before its icon can represent a profile.
+    package static func profileHost(_ url: URL) -> String? {
+        guard let location = BrowserHistoryPrivacy.location(url),
+              let site = URLComponents(string: location), site.scheme == "https", site.port == nil,
+              let host = site.host, let suffix = host.split(separator: ".").last,
+              PublicSuffixList.hasListedTopLevelDomain(String(suffix)),
+              PublicSuffixList.registrableDomain(of: host) != nil else { return nil }
+        return host
     }
 
     /// Include profile, visitor and port so an agent or a development server
@@ -82,6 +93,28 @@ extension BrowserHistoryStore {
     package func cachedIcon(for scope: HistoryIcon.Scope) throws -> HistoryIcon? {
         try db().rows("SELECT pixels FROM history_icons WHERE scope=? AND length(pixels)=4096",
                       [.blob(scope.digest)]) { $0.data(0) }.first.flatMap(HistoryIcon.init(rgba:))
+    }
+
+    /// Look up only the named agent's recent origins, on the history actor.
+    /// No metadata, titles, or addresses leave the store.
+    // spec[impl view.browser.profile-isolated+2]
+    package func cachedProfileIcon(for profile: String, matching matches: @Sendable (String) -> Bool) throws -> HistoryIcon? {
+        try Task.checkCancellation()
+        guard !StoreId.isEphemeralProfile(profile), FileManager.default.fileExists(atPath: databaseURL.path) else { return nil }
+        let locations = try db().rows("""
+            SELECT p.url FROM sessions s JOIN visits v ON v.session=s.id JOIN pages p ON p.id=v.page
+            WHERE s.profile=? AND s.source='agent'
+            ORDER BY s.updated DESC,s.id,v.at DESC,v.id LIMIT 64
+            """, [.text(profile)]) { $0.string(0) }
+        var seen = Set<String>()
+        for location in locations {
+            try Task.checkCancellation()
+            guard let url = URL(string: location), let host = HistoryIcon.profileHost(url),
+                  seen.insert(host).inserted, matches(host),
+                  let scope = HistoryIcon.Scope(url: url, source: .agent, profile: profile) else { continue }
+            if let icon = try cachedIcon(for: scope) { return icon }
+        }
+        return nil
     }
 
     package func saveIcon(_ icon: HistoryIcon, for visitID: String, session: HistorySession,
@@ -168,10 +201,20 @@ package struct SiteMonogram: Equatable, Sendable {
             letter = label.unicodeScalars.first
                 .flatMap { ("a"..."z").contains($0) || ("0"..."9").contains($0) ? String($0).uppercased() : nil }
         }
+        hue = Self.hue(for: site)
+    }
+
+    /// Profile names can contain spaces, punctuation, and non-Latin initials.
+    package init(profileName: String) {
+        letter = profileName.first(where: { $0.isLetter || $0.isNumber }).map { String($0.uppercased().prefix(1)) }
+        hue = Self.hue(for: profileName.lowercased())
+    }
+
+    private static func hue(for site: String) -> Int {
         // FNV-1a: Swift's hashValue changes with every launch.
         var hash: UInt32 = 2_166_136_261
         for byte in site.utf8 { hash = (hash ^ UInt32(byte)) &* 16_777_619 }
-        hue = Int(hash % UInt32(Self.hueCount))
+        return Int(hash % UInt32(Self.hueCount))
     }
 
     /// A muted tile that stays distinct from the charcoal surface.

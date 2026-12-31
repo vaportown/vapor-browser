@@ -25,9 +25,9 @@
   },
   "browser.journeys": {
     "assessment": "supported",
-    "date": "2026-12-26",
-    "evidence": "For 0.14.0, vlint 0.9.2 mapped and replayed all 26 public journeys with full Xcode on macOS. The eight commands passed their 118 steps. All 83 named checkpoints exist, including the fresh desktop, compact page, and profile overlay. The workspace replay also kept the pending request through Settings, History, and tab closure.",
-    "fingerprint": "f73c0f53fb15d547d7be359a8b1918dc248c361e0786cbbd2cc93615d566ac1e"
+    "date": "2026-12-31",
+    "evidence": "Vapor Browser 0.17.0 build 110. With full Xcode, vlint 0.9.2 mapped and replayed all 26 public journeys across eight offscreen commands. All 120 steps matched their definitions, with all 85 named PNG checkpoints present. Wide and compact windows showed the site logos and initial. Choosing Chart and restoring Automatic kept the original Personal tab. The provider disclosure retained its three marks.",
+    "fingerprint": "858c0a35236c7dfd7d1e6c6476c8b9a0b88de7b97c203ea067cbb0ce9db2c2fb"
   },
   "browser.mcp-config": {
     "assessment": "supported",
@@ -85,9 +85,9 @@
   },
   "browser.setup-files": {
     "assessment": "supported",
-    "date": "2026-12-28",
-    "evidence": "Vapor Browser 0.16.0 build 101 on 2cb35d4. All 38 AgentSetupTests and 10 SnapshotTests passed in temporary homes. Installation, removal, previews, the Antigravity trigger, edited files, links, and prior shipped skills kept their expected behavior. The embedded skill equals SKILL.md. Both the previous f2952a1c and updated b56ac825 digests are registered.",
-    "fingerprint": "75f8ccd674d6e1f9395e9880638056f4a9912892fdd5dc95abff2080719badd7"
+    "date": "2026-12-31",
+    "evidence": "Vapor Browser 0.17.0 build 110. All 39 AgentSetupTests and 10 SnapshotTests passed. The skill command matched SKILL.md byte for byte. Disposable homes upgraded shipped 0.9.3 and 0.16.8 skills for Claude Code, Codex, and Antigravity. The previews preserved files. Repeated setup made no edits. Uninstall kept the edited skill and text outside the managed blocks. The suite covered linked files and blocked writes.",
+    "fingerprint": "bfbcd50aaff0802f42b167f9c84155e9fc2de179f3931ff00990730e0280f28e"
   },
   "browser.tab-limits": {
     "assessment": "supported",
@@ -97,9 +97,9 @@
   },
   "browser.tools": {
     "assessment": "supported",
-    "date": "2026-12-28",
-    "evidence": "Vapor Browser 0.16.0 build 101 on 2cb35d4. All 23 McpDispatcherTests passed, including the README table and the 36 tool names. The private daemon returned identical catalogs over stdio and HTTP, both with the optional Boolean pointer on browser_click. An ephemeral page received one click and malformed and stale targets were rejected.",
-    "fingerprint": "167316228b1a4f64ac3c4ea55164583bba48aad87686d90266188f4cf5d82c05"
+    "date": "2026-12-31",
+    "evidence": "Vapor Browser 0.17.0 build 110. All 24 McpDispatcherTests passed. The README lists the 36 tools exactly once, including browser_profile_icon. The private daemon returned matching HTTP and stdio catalogs. The profile test set a symbol over the CLI, verified it over MCP, then restored auto and verified the result.",
+    "fingerprint": "0b85ef104f267bcf74494b0394aaccabb3a25c6f0b346bfe2c994a366f5b0997"
   },
   "browser.update-idle": {
     "assessment": "supported",

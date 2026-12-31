@@ -221,6 +221,8 @@ When a site asks for a file during a handoff, use the site's upload control and 
 
 Choose a profile in the sidebar to switch to its tabs. **Personal** keeps your browsing separate from named agent profiles. Press `⌘T` to open a tab, `Control-Tab` to switch tabs, or `⌘W` to close the selected tab. Show or hide the sidebar with `⌥⌘S`.
 
+Name a new single-site profile after the site or hostname, such as `github` or `docs.example.org`. **Automatic** uses a matching favicon from that profile’s local cache or a bundled logo. Other profiles show a symbol or an initial. Click an icon to choose a symbol or restore **Automatic**. Only **Use site icon** sends the domain you enter to Google.
+
 Open **History** to find a waiting request under **Needs you**. Check the profile and site, finish the step, and choose **Return to agent**. **Cancel** affects that tab. Closing the window cancels all its requests. A process exit marks an unfinished request `interrupted` on recovery.
 
 Press `⌘L` to focus the omnibar and enter a URL or hostname to navigate. Press `Return` from Home to search history, or press `Return` from a webpage to search the web. Use `↑`/`↓` and `Return` to pick a suggestion, `Tab` to autocomplete, `Esc` to dismiss, `⌘Y` for history, and `⌘,` for cookie settings.
@@ -459,7 +461,7 @@ Every tab, history, and workflow command is available on the CLI and over MCP. V
 | CLI subcommand | MCP tool | Description | Key flags and parameters |
 | --- | --- | --- | --- |
 | `profiles` | `browser_profiles` | List named profiles, open tab counts, and icon names. | None |
-| `profile-icon work chart` | `browser_profile_icon` | Choose a sidebar icon. Use `auto` to reset. Use `favicon:example.com` to request a site icon from Google. This sends the domain. | `profile`, `icon` |
+| `profile-icon github auto` | `browser_profile_icon` | Restore the automatic local icon or choose a symbol from `profiles`. Using `favicon:example.com` sends the domain to Google. | `profile`, `icon` |
 | `history sessions` | `browser_sessions` | List recent sessions in one agent profile or read the visits in a session. | `--profile <name>`, `--session <id>`, `--limit N`, `--offset N` |
 | `tabs` | `browser_tabs` | List open browser tabs, optionally filtered by profile. | `--profile <name>` |
 | `open` | `browser_open` | Open a new tab bound to a persistent profile or a non-persistent store, with optional session and task tags. | `[url]`, `--profile <name>`, `--ephemeral`, `--agent-session <id>`, `--reason <text>` |

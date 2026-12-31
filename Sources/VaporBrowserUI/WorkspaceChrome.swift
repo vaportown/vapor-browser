@@ -120,6 +120,12 @@ final class WorkspaceChrome: NSView {
         ProfileIconPicker.show(in: workspace, profile: displayedProfiles[sender.tag].profile)
     }
 
+    func updateIcon(for profile: BrowserWorkspace.Profile) {
+        guard let index = displayedProfiles.firstIndex(where: { $0.profile == profile }),
+              let button = iconButtons[index] else { return }
+        workspace?.badges.display(profile, on: button)
+    }
+
     static func addressText(_ url: URL?) -> String {
         guard let url else { return "" }
         if url.isFileURL { return "Local file" }
@@ -178,18 +184,14 @@ final class WorkspaceChrome: NSView {
                 entries.addSubview(row)
                 if let provider = item.profile.provider, let mark = ProfileBadges.marks[provider] {
                     row.setGlyph(mark, tint: nil)
-                } else if let badge = item.badge {
-                    let change = BrowserActionButton(title: "Change icon for " + item.profile.displayName, symbol: badge.glyph.symbol)
+                } else if item.badge != nil {
+                    let change = BrowserActionButton(title: "Change icon for " + item.profile.displayName, symbol: "globe")
                     change.target = self
                     change.action = #selector(editIcon(_:))
                     change.tag = index
                     change.frame.size = NSSize(width: 32, height: 32)
                     change.translatesAutoresizingMaskIntoConstraints = true
-                    change.contentTintColor = badge.tint
-                    if let icon = badge.icon {
-                        change.image = SiteIconTile.image(.init(icon: icon, host: nil), side: 20)
-                        change.contentTintColor = nil
-                    }
+                    workspace?.badges.display(item.profile, on: change)
                     row.setGlyph(nil, tint: nil)
                     iconButtons[index] = change
                     entries.addSubview(change)

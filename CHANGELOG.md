@@ -2,6 +2,12 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.17.0
+
+- Find site profiles by their favicons in the sidebar. **Automatic** uses that profile’s local cache, bundled logos, and meaningful symbols or initials. It keeps your manual choices.
+- Name a new profile after its site or hostname. The agent instructions use this convention and leave the icon on **Automatic**.
+- Look for the stars and curved horizon from vapor.town on the Vapor Browser app icon.
+
 ## 0.16.8
 
 - Pass an empty string to `browser_type` to clear a text field. Submit only when you mean to send the empty value.
