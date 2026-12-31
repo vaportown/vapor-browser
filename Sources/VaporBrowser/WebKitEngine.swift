@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: FSL-1.1-MIT
 
 import AppKit
+import CryptoKit
 import Foundation
 import VaporBrowserCore
 import VaporBrowserUI
@@ -146,6 +147,82 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         waiters.finish(.failure(error))
     }
 
+    // A second entry list can be a page read or a replacement submission.
+    // Keep values out of the bridge. If WebKit omits the body, decline the veto.
+    private func matchesForm(_ digest: String, method: String, query: String, request: URLRequest) -> Bool {
+        guard query.utf8.count <= 65_536 else { return false }
+        var bytes = Data(query.utf8)
+        if method == "POST" {
+            guard let body = request.httpBody, body.count <= 65_536 else { return false }
+            bytes.append(0x0a)
+            bytes.append(body)
+        }
+        return Data(SHA256.hash(data: bytes)).base64EncodedString() == digest
+    }
+
+    // Only a native submission requested by type can have a matching veto. Ask the
+    // target frame in the isolated world. A sibling may send the same URL and body.
+    fileprivate var typingSubmissions = Set<String>()
+
+    private func allowUnlessChanged(
+        _ action: WKNavigationAction, in webView: WKWebView,
+        decisionHandler: @escaping @MainActor (WKNavigationActionPolicy) -> Void
+    ) {
+        guard !typingSubmissions.isEmpty, action.navigationType == .formSubmitted,
+              action.sourceFrame.isMainFrame, let frame = action.targetFrame,
+              let method = action.request.httpMethod, method == "GET" || method == "POST",
+              let url = action.request.url, var route = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              route.scheme == "http" || route.scheme == "https" else {
+            decisionHandler(.allow)
+            return
+        }
+        // Only the destination goes to the isolated frame.
+        let query = route.percentEncodedQuery ?? ""
+        route.user = nil
+        route.password = nil
+        route.query = nil
+        route.fragment = nil
+        guard let destination = route.string else {
+            decisionHandler(.allow)
+            return
+        }
+        let active = Array(typingSubmissions)
+        // The frame can stop responding before it runs the script. Resolve each
+        // policy decision once on the main actor, even if a late reply arrives.
+        var pending: (@MainActor (WKNavigationActionPolicy) -> Void)? = decisionHandler
+        let deadline = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard let decide = pending else { return }
+            pending = nil
+            decide(.allow)
+        }
+        Task { @MainActor [weak self] in
+            let answer = try? await webView.callAsyncJavaScript(
+                "return globalThis.__vaporFormVeto?.claim(active, method, destination)",
+                arguments: ["active": active, "method": method, "destination": destination],
+                in: frame, contentWorld: .defaultClient
+            )
+            guard let decide = pending else { return }
+            pending = nil
+            deadline.cancel()
+            var ticket = answer as? String
+            if let match = answer as? [String: String], let digest = match["digest"],
+               self?.matchesForm(digest, method: method, query: query, request: action.request) == true {
+                ticket = match["id"]
+            }
+            guard let id = ticket, active.contains(id), self?.typingSubmissions.contains(id) == true else {
+                decide(.allow)
+                return
+            }
+            decide(.cancel)
+            // A lost acknowledgment leaves the caller with the uncertain-send warning.
+            _ = try? await webView.callAsyncJavaScript(
+                "globalThis.__vaporFormVeto?.stopped(id)",
+                arguments: ["id": id], in: frame, contentWorld: .defaultClient
+            )
+        }
+    }
+
     // MARK: - WKNavigationDelegate
 
     func webView(
@@ -164,7 +241,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
         }
         // Subframes and new windows (handled in `createWebViewWith`) are not this tab's main frame.
         guard navigationAction.targetFrame?.isMainFrame == true else {
-            decisionHandler(.allow)
+            allowUnlessChanged(navigationAction, in: webView, decisionHandler: decisionHandler)
             return
         }
         let url = navigationAction.request.url
@@ -183,7 +260,7 @@ final class TabNavigationDelegate: NSObject, WKNavigationDelegate, WKUIDelegate 
             if NavigationLoadTracker.isBlankOrEmpty(url) {
                 loadTracker.allowBlankNavigation()
             }
-            decisionHandler(.allow)
+            allowUnlessChanged(navigationAction, in: webView, decisionHandler: decisionHandler)
             return
         }
         recordBlockedNavigation(url: url, webView: webView, kind: "navigation")
@@ -1366,10 +1443,16 @@ public final class WebKitEngine: SessionBrowserEngine {
         return try await withActiveTab(handle) {
             try Task.checkCancellation()
             let script = typeRefJS(ref: canonicalRef, text: text, submit: submit)
+            let submissionID = submit ? UUID().uuidString : nil
+            if let submissionID { handle.delegate.typingSubmissions.insert(submissionID) }
+            defer {
+                if let submissionID { handle.delegate.typingSubmissions.remove(submissionID) }
+            }
             let rawResult: Any?
             do {
                 rawResult = try await handle.webView.callAsyncJavaScript(
-                    "return \(script)", arguments: [:], in: nil, contentWorld: .defaultClient
+                    "return \(script)", arguments: submissionID.map { ["vaporSubmitID": $0] } ?? [:],
+                    in: nil, contentWorld: .defaultClient
                 )
             } catch where submit {
                 // A navigation or interruption can lose the reply after a send.

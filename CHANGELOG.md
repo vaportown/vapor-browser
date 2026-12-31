@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.18.1
+
+- With `type --submit` and `browser_type`, Browser can stop a form submission when the page changes the typed value before WebKit sends it. If Browser cannot confirm what happened, check the page before retrying.
+- Before a site operation or capture scrolls, Browser waits up to five seconds for pending requests it detected on the site. A rate limit or an unfinished request stops the scroll.
+
 ## 0.18.0
 
 - **System profiles** and `vapor-browser profiles` show a Vapor login after you first use its browser profile.

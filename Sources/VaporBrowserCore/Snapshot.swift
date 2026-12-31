@@ -604,7 +604,9 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       let submitted = false;
       let builtData = false;
       let entered;
+      let submission;
       const payloads = [];
+      let nativePayload;
       const capture = data => {
         const before = data.getAll(name);
         const value = target.value;
@@ -613,14 +615,125 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           typeof item === 'string' && (tag === 'textarea' ? item.replace(/\\r\\n?/g, '\\n') : item) === value);
         // A changed first value can hide behind a later entry of the same name.
         // A native group of repeated names is fine if the page leaves it intact.
-        payloads.push(() => {
+        const intact = () => {
           const after = data.getAll(name);
           return present && before.length === after.length && before.every((item, i) => item === after[i]);
-        });
+        };
+        payloads.push(intact);
+        // A handler can read the form during submit, before WebKit includes the
+        // button. The first list after dispatch belongs to the native request.
+        if (!nativePayload && submission?.eventPhase === Event.NONE) {
+          nativePayload = {data, intact};
+        }
       };
       let otherForm = false;
       let invalid = false;
       let unsafeActivation;
+      // formdata cannot be canceled. Once requestSubmit returns, WebKit can
+      // stop the navigation before dispatch, even if the page omitted the field.
+      const destinationFrame = name => {
+        if (['', '_self', '_parent', '_top'].includes(name.toLowerCase())) return window;
+        if (name.toLowerCase() === '_blank') return null;
+        // A frame can change its window name without changing the iframe attribute.
+        // Decline the veto if we cannot identify one live destination.
+        try {
+          const frames = Array.from(document.querySelectorAll('iframe,frame'), el => el.contentWindow);
+          const matches = [window, ...frames].filter(frame => frame?.name === name);
+          return matches.length === 1 ? matches[0] : null;
+        } catch {
+          return null;
+        }
+      };
+      let destination;
+      let competing = false;
+      const otherSubmits = new WeakMap();
+      const stopChanged = async () => {
+        // A canceled submit followed by new FormData(form) is only a read.
+        // Do not attach its verdict to another send, even on the same route.
+        const initialLists = payloads.length;
+        if (!destination || competing || !submission?.isTrusted || submission.defaultPrevented ||
+            submission.submitter !== button || typeof vaporSubmitID !== 'string') return false;
+        // An earlier read can see a cleared field that the handler restores.
+        // Only stop a changed native request, with at most one extra read.
+        if (!nativePayload || nativePayload.intact() || initialLists > 2) return false;
+        try {
+          // A submit handler can disable its button or change its label. At this
+          // point only the destination and method identify the navigation.
+          const current = route();
+          if (current[3] !== originalRoute[3] || current[4] !== originalRoute[4] ||
+              destinationFrame(current[6]) !== destination || destination.__vaporFormVeto) return false;
+          const action = new URL(originalRoute[3]);
+          // A queued FormData read looks like a second send. Freeze the
+          // changed request before yielding. For small URL-encoded forms the
+          // native delegate can distinguish it from a replacement by digest.
+          const encode = () => {
+            if (originalRoute[4] === 'post' && originalRoute[5] !== 'application/x-www-form-urlencoded') return;
+            const requestData = nativePayload.data;
+            if (!requestData[Symbol.iterator]) return;
+            let size = 0;
+            for (const [key, value] of requestData) {
+              if (typeof value !== 'string' || (size += key.length + value.length + 2) > 65536) return;
+            }
+            const body = new URLSearchParams(requestData).toString();
+            if (body.length > 65536) return;
+            return originalRoute[4] === 'post' ? action.search.slice(1) + '\\n' + body : body;
+          };
+          const encoded = encode();
+          const navigation = destination.navigation;
+          return await new Promise(resolve => {
+            // WebKit builds a second list for NavigateEvent on a POST to
+            // a loaded frame. Check the form in that destination only.
+            let expectedLists = 1;
+            const navigating = event => {
+              if (!event.isTrusted || originalRoute[4] !== 'post') return;
+              const source = event.sourceElement;
+              const url = new URL(event.destination.url);
+              if ((source !== form && (!button || source !== button)) || !event.formData ||
+                  url.origin !== action.origin || url.pathname !== action.pathname ||
+                  url.search !== action.search || payloads.length <= initialLists || expectedLists !== 1) {
+                competing = true;
+                return;
+              }
+              expectedLists = 2;
+            };
+            const finish = stopped => {
+              clearTimeout(timeout);
+              navigation?.removeEventListener('navigate', navigating);
+              try {
+                if (destination.__vaporFormVeto === veto) delete destination.__vaporFormVeto;
+              } catch {} // The frame left this origin.
+              resolve(stopped);
+            };
+            let claimed = false;
+            const veto = {
+              claim(ids, method, url) {
+                const request = new URL(url);
+                if (claimed || competing || !ids.includes(vaporSubmitID) ||
+                    method !== originalRoute[4].toUpperCase() || action.origin !== request.origin ||
+                    action.pathname !== request.pathname) return null;
+                claimed = true;
+                if (initialLists === 1 && payloads.length === expectedLists) return vaporSubmitID;
+                // A page read can see the same cleared field. Match the frozen
+                // request, independent of the value in that later list.
+                if (payloads.length !== expectedLists + 1 || encoded === undefined ||
+                    !globalThis.crypto?.subtle) return null;
+                return crypto.subtle.digest('SHA-256', new TextEncoder().encode(encoded)).then(bytes => {
+                  if (competing || payloads.length !== expectedLists + 1) return null;
+                  return {id: vaporSubmitID, digest: btoa(String.fromCharCode(...new Uint8Array(bytes)))};
+                });
+              },
+              stopped(id) {
+                if (claimed && id === vaporSubmitID) finish(true);
+              }
+            };
+            const timeout = setTimeout(() => finish(false), 1000);
+            destination.__vaporFormVeto = veto;
+            navigation?.addEventListener('navigate', navigating);
+          });
+        } catch {
+          return false;
+        }
+      };
       // Count events before page handlers run. An event that never reaches the
       // typing listener can mean the page already sent the data. Never replay it.
       const guards = globalThis.__vaporFormGuards;
@@ -632,7 +745,26 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           event.stopImmediatePropagation();
           return false;
         }
-        if (event.type === 'formdata' && event.target === form && name && !editor) capture(event.formData);
+        if (destination && event.type === 'submit') {
+          if (event.target === form) {
+            if (submission) competing = true;
+            submission = event;
+          } else {
+            otherSubmits.set(event.target, event);
+          }
+        }
+        if (event.type === 'formdata') {
+          if (event.target === form && name && !editor) capture(event.formData);
+          else if (destination && event.target instanceof HTMLFormElement) {
+            const other = otherSubmits.get(event.target);
+            const submitter = other?.defaultPrevented ? null : other?.submitter;
+            const targetName = submitter?.hasAttribute('formtarget') ? submitter.formTarget :
+              Element.prototype.getAttribute.call(event.target, 'target') ??
+              document.querySelector('base[target]')?.target ?? '';
+            otherSubmits.delete(event.target);
+            if (destinationFrame(targetName) === destination) competing = true;
+          }
+        }
         unseen++;
         return true;
       };
@@ -772,6 +904,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
         if (!name) return fail('Sent Enter. The form would omit this unnamed field. Check the page before continuing.');
         if (button?.matches(':disabled')) return fail('Sent Enter. The submit button is disabled. Check the page before retrying.');
         invalid = false;
+        let activate = !button;
         if (button) {
           // Give the default button its click, including page cancellation. Defer its
           // native action through the page's queued edits before using it as submitter.
@@ -811,10 +944,21 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
             if (result) return result;
             if (invalid) return done('blocked');
             if (!canActivate()) return fail('Sent Enter. The field or button changed. Check the page before retrying.');
-            HTMLFormElement.prototype.requestSubmit.call(form, button);
+            activate = true;
           }
-        } else {
-          HTMLFormElement.prototype.requestSubmit.call(form);
+        }
+        if (activate) {
+          destination = destinationFrame(originalRoute[6]);
+          if (button) HTMLFormElement.prototype.requestSubmit.call(form, button);
+          else HTMLFormElement.prototype.requestSubmit.call(form);
+          // Remember the mismatch across the policy decision. A queued page edit
+          // can restore the FormData object after WebKit built its request.
+          if (payloads.some(intact => !intact())) {
+            if (await stopChanged()) {
+              return fail('Browser stopped the form submission because the page changed the data. Check the page before retrying.');
+            }
+            return fail('Sent Enter. The page may have sent different data. Check the page before retrying.');
+          }
         }
         if (!submitted && !builtData && !otherForm) await afterHandlers();
         return receipt('Sent Enter.') || (invalid ? done('blocked')

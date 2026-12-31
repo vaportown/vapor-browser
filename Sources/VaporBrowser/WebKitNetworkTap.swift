@@ -172,6 +172,30 @@ enum WebKitNetworkTap {
         }
     }
 
+    /// A page can start a request before an operation begins. Wait for its
+    /// response notice, even when the optional sample window has elapsed.
+    /// A native deadline also bounds an unresponsive page or renderer.
+    static func prepareScroll(in webView: WKWebView) async -> String? {
+        let ticket = UUID().uuidString
+        let deadline = ContinuousClock.now + .seconds(5)
+        let (replies, result) = AsyncStream<Bool>.makeStream()
+        let timeout = Task {
+            try await Task.sleep(until: deadline, clock: .continuous)
+            result.finish()
+        }
+        defer { timeout.cancel(); result.finish() }
+        webView.callAsyncJavaScript(
+            "return await window.__vaporNetTapInstalled.prepareScroll(ticket);",
+            arguments: ["ticket": ticket], in: nil, in: .page
+        ) { response in
+            if case .success(let value) = response { result.yield(value as? Bool == true) }
+            result.finish()
+        }
+        var iterator = replies.makeAsyncIterator()
+        guard await iterator.next() == true, .now < deadline else { return nil }
+        return ticket
+    }
+
     // WebKit must finish the action's response notices before another
     // native step can run. Never expose the action itself to page code.
     static func trackingRequests(_ action: String) -> String {
@@ -196,12 +220,23 @@ enum WebKitNetworkTap {
       // return before its fetch or XHR has reported a refusal. Only the
       // operation that opened a batch receives its completion function.
       let batch = null;
+      // Initial fetch and XHR calls have no action batch. Keep just a
+      // count and one waiter. Any new request invalidates a prepared scroll.
+      let active = 0, onIdle = null, prepared = null;
       const track = () => {
-        if (!batch) return null;
-        if (batch.length >= \(maxRingEntries)) { batch.overflow = true; return null; }
-        let finish;
-        batch.push(new Promise(resolve => { finish = () => resolve(true); }));
-        return finish;
+        ++active;
+        prepared = null;
+        let done = false, finish;
+        if (batch) {
+          if (batch.length >= \(maxRingEntries)) batch.overflow = true;
+          else batch.push(new Promise(resolve => { finish = resolve; }));
+        }
+        return () => {
+          if (done) return;
+          done = true;
+          if (finish) finish(true);
+          if (--active === 0 && onIdle) onIdle(true);
+        };
       };
       const begin = () => {
         if (batch) throw new Error('A page action is already pending.');
@@ -228,6 +263,26 @@ enum WebKitNetworkTap {
           }
         };
       };
+      Object.defineProperty(begin, 'prepareScroll', {value: ticket => {
+        if (onIdle || typeof ticket !== 'string' || ticket.length !== 36) return false;
+        if (!active) { prepared = ticket; return true; }
+        return new Promise(resolve => {
+          const complete = ready => {
+            if (onIdle !== complete) return;
+            clearTimeout(timer);
+            onIdle = null;
+            if (ready) prepared = ticket;
+            resolve(ready);
+          };
+          const timer = setTimeout(() => complete(false), 5000);
+          onIdle = complete;
+        });
+      }});
+      Object.defineProperty(begin, 'consumeScroll', {value: ticket => {
+        if (active || !prepared || prepared !== ticket) return false;
+        prepared = null;
+        return true;
+      }});
       Object.defineProperty(window, '__vaporNetTapInstalled', {
         value: begin, configurable: false, enumerable: false, writable: false
       });
@@ -408,7 +463,7 @@ enum WebKitNetworkTap {
                 }).catch(() => {});
               } catch (_) {}
             }).catch(() => {});
-            if (finish) recorded.then(finish);
+            recorded.then(finish);
           }
           return promise;
         };
@@ -436,12 +491,13 @@ enum WebKitNetworkTap {
           };
 
           XMLHttpRequest.prototype.send = function(...args) {
+            let finish;
             try {
               const meta = xhrMeta.get(this);
               if (meta && meta.url && !meta.attached && typeof this.addEventListener === 'function') {
                 meta.attached = true;
-                const finish = track();
-                if (finish) this.addEventListener('loadend', finish, {once: true});
+                finish = track();
+                this.addEventListener('loadend', finish, {once: true});
                 this.addEventListener('load', () => {
                   try {
                     const current = xhrMeta.get(this);
@@ -483,7 +539,12 @@ enum WebKitNetworkTap {
                 });
               }
             } catch (_) {}
-            return origSend.apply(this, args);
+            try {
+              return origSend.apply(this, args);
+            } catch (error) {
+              if (finish) finish();
+              throw error;
+            }
           };
         }
       }
