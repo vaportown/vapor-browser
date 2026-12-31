@@ -100,12 +100,70 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         XCTAssertTrue(workspace.tabs.isEmpty)
     }
 
+    func testSystemProfilesRequireAReadableLoginListAndUseTheSharedSlotName() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = home.appendingPathComponent(".config/vapor/pool.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let profiles = SystemProfiles(home: home)
+        let regular: Set<String> = ["work", "qa:one", "default", "claude-tools"]
+        let saved = regular.union(["claude:team", "claude:team-2", "AGY:shared", "antigravity:old", "codex:old"])
+        let all = saved.sorted()
+        XCTAssertEqual(profiles.visible(saved, open: []), all)
+        for invalid in ["{", "{}", #"{"accounts":[{"id":"claude:team"},{}]}"#] {
+            try Data(invalid.utf8).write(to: file)
+            XCTAssertEqual(profiles.visible(saved, open: []), all)
+        }
+        let fixture = Data(#"""
+            {"accounts":[
+                {"id":"claude:team-2","label":"claude:team"},
+                {"id":"antigravity:old","facets":{"vapor-exclusive-slot":{"browser_profile":" AGY:shared "}}},
+                {"id":"codex:unused"}
+            ]}
+            """#.utf8)
+        try fixture.write(to: file)
+        let current = regular.union(["AGY:shared", "claude:team-2"])
+        XCTAssertEqual(profiles.visible(saved, open: []), current.sorted())
+        XCTAssertEqual(profiles.visible(saved, open: ["claude:team", "ephemeral:tab_1"]),
+                       current.union(["claude:team"]).sorted())
+        XCTAssertEqual(try Data(contentsOf: file), fixture)
+        let copy = home.appendingPathComponent("other.json")
+        try FileManager.default.moveItem(at: file, to: copy)
+        try FileManager.default.createSymbolicLink(at: file, withDestinationURL: copy)
+        XCTAssertEqual(profiles.visible(saved, open: []), all)
+    }
+
     // spec[verify ui.design.shared-language]
-    func testSystemProfilesStartFoldedAndPendingTabKeepsItsIdentity() throws {
+    func testSystemProfilesStartFoldedAndPendingTabKeepsItsIdentity() async throws {
         NativeTestApplication.start()
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: home) }
+        let file = home.appendingPathComponent(".config/vapor/pool.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        func save(_ names: [String]) throws {
+            let data = try JSONEncoder().encode(["accounts": names.map { ["id": $0] }])
+            try data.write(to: file, options: .atomic)
+        }
+        let saved: Set<String> = ["claude:one", "agy:two", "codex:three", "claude-tools", "qa:one", "work", "claude:old"]
+        let logins = ["claude:one", "agy:two", "codex:three", "codex:unused"]
+        try save(logins)
+        let system = SystemProfiles(home: home)
         let workspace = BrowserWorkspace(offscreen: true)
         defer { workspace.hide() }
-        workspace.profiles = ["claude:one", "agy:two", "codex:three", "claude-tools", "qa:one", "work"]
+        workspace.reloadProfiles = { [weak workspace] in
+            workspace?.profiles = system.visible(saved, open: [])
+        }
+        let changes = try XCTUnwrap(system.observe {
+            if workspace.visible { workspace.reloadProfiles?() }
+        })
+        defer { changes.cancel() }
+        func waitForProfile(_ name: String, present: Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(3)
+            while workspace.profiles.contains(name) != present, ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            XCTAssertEqual(workspace.profiles.contains(name), present)
+        }
         workspace.show()
         let chrome = workspace.chrome
         XCTAssertEqual(chrome.rows.count, 4)
@@ -114,12 +172,25 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         disclosure.activate()
         XCTAssertEqual(chrome.rows.count, 7)
         XCTAssertEqual(chrome.iconButtons.count, 4)
+        XCTAssertFalse(chrome.rows.contains { $0.toolTip == "claude:old" || $0.toolTip == "codex:unused" })
         try capture(workspace, "browser-system-profiles.png")
+        let personal = workspace.selected
+        try save(logins.filter { $0 != "claude:one" })
+        try await waitForProfile("claude:one", present: false)
+        XCTAssertEqual(chrome.rows.count, 6)
+        XCTAssertFalse(chrome.rows.contains { $0.toolTip == "claude:one" })
+        try capture(workspace, "browser-login-removed.png")
+        try save(logins)
+        try await waitForProfile("claude:one", present: true)
+        XCTAssertEqual(chrome.rows.filter { $0.toolTip == "claude:one" }.count, 1)
+        XCTAssertTrue(workspace.selected === personal)
         chrome.systemRow?.activate()
         XCTAssertEqual(chrome.rows.count, 4)
         XCTAssertTrue(chrome.rows.contains { $0.toolTip == "qa:one" })
         let pending = request("agy:two")
         workspace.present(pending, select: false)
+        try save(logins.filter { $0 != "agy:two" })
+        try await waitForProfile("agy:two", present: false)
         XCTAssertTrue(chrome.buttons.last?.toolTip?.contains("Needs you") == true)
         XCTAssertTrue(chrome.systemRow?.accessibilityLabel()?.contains("Needs you") == true)
         workspace.present(pending)
@@ -128,6 +199,8 @@ final class BrowserWorkspaceTests: StatelessPageTestCase {
         XCTAssertFalse(chrome.origin.stringValue.contains("agy:two"))
         pending.handoff?.returnToAgent()
         XCTAssertFalse(chrome.buttons.last?.toolTip?.contains("Needs you") == true)
+        pending.handoff?.cancelAndHide()
+        XCTAssertFalse(chrome.rows.contains { $0.toolTip == "agy:two" })
     }
 
     func testMatchingProfileFaviconReplacesOnlyItsIconWithoutOpeningATab() async throws {

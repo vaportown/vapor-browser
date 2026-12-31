@@ -28,6 +28,7 @@
     ]
   },
   "exceptions": [
+    {"name": "account", "path": "scripts/test-daemon-profiles.py", "reason": "The test writes the accounts array that Vapor uses in pool.json. Renaming this field would test a different file format."},
     {"name": "task", "path": "scripts/check-staged-watch.py", "reason": "Apple's com.apple.security.get-task-allow entitlement has a fixed name in the Developer ID requirement"},
     {"name": "task", "path": "scripts/test-staged-watch.py", "reason": "Negative signing tests must spell Apple's com.apple.security.get-task-allow entitlement exactly"},
     {"name": "task", "path": "qualification/native-engines/windows/Program.cs", "reason": "System.Threading.Tasks, Task and TaskCompletionSource are .NET asynchronous control types in the Windows host fixture"},

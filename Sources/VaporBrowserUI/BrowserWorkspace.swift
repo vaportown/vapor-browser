@@ -140,6 +140,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
         }
     }
     package var profiles: [String] = [] { didSet { refresh() } }
+    package var reloadProfiles: (() -> Void)?
     package var didHide: (() -> Void)?
     private var sidebarOverride: Bool?
     private var closing = false
@@ -205,6 +206,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
         // Explicit selection is all or nothing. A presenter may separately
         // enqueue a genuine handoff with select: false.
         if select, selected != nil, selected !== tab, !canSwitch { return false }
+        if tabs.isEmpty { reloadProfiles?() }
         if !tabs.contains(where: { $0 === tab }) {
             tabs.append(tab)
             tab.join(self)
