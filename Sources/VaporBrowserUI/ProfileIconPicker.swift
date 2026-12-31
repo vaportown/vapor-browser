@@ -31,6 +31,7 @@ final class ProfileIconPicker: NSView {
     private weak var workspace: BrowserWorkspace?
     private let profile: BrowserWorkspace.Profile
     private var loading: Task<Void, Never>?
+    let automatic = BrowserActionButton(title: "Automatic", variant: .filter, compact: true)
     private let site = BrowserActionButton(title: "Use site icon", compact: true)
     private(set) var symbols: [BrowserActionButton] = []
 
@@ -58,7 +59,7 @@ final class ProfileIconPicker: NSView {
             button.action = #selector(pick(_:))
             button.translatesAutoresizingMaskIntoConstraints = true
             button.frame = NSRect(x: (index % 8) * 40 + 4, y: (index / 8) * 40 + 4, width: 32, height: 32)
-            button.selected = badge?.glyph == item && badge?.pixels == nil
+            button.selected = badge?.choice == item.id
             button.contentTintColor = badge?.tint
             grid.addSubview(button)
             symbols.append(button)
@@ -73,7 +74,7 @@ final class ProfileIconPicker: NSView {
             domain.stringValue = String(choice.dropFirst("favicon:".count))
         }
         addSubview(domain)
-        let disclosure = BrowserSurface.label("Google receives the domain for this icon.", size: 11, color: BrowserSurface.muted)
+        let disclosure = BrowserSurface.label("“Use site icon” sends this domain to Google.", size: 11, color: BrowserSurface.muted)
         disclosure.frame = NSRect(x: 20, y: height - 98, width: 320, height: 18)
         addSubview(disclosure)
         status.frame = NSRect(x: 20, y: height - 80, width: 320, height: 27)
@@ -88,7 +89,8 @@ final class ProfileIconPicker: NSView {
             addSubview(button)
         }
         place(site, #selector(chooseSite), x: 222, y: height - 132, width: 118)
-        place(BrowserActionButton(title: "Use default", compact: true), #selector(resetIcon), x: 20, y: height - 48, width: 110)
+        automatic.selected = badge?.choice == "auto"
+        place(automatic, #selector(resetIcon), x: 20, y: height - 48, width: 110)
         let cancel = BrowserActionButton(title: "Cancel", compact: true)
         cancel.keyEquivalent = "\u{1b}"
         cancel.keyEquivalentModifierMask = []

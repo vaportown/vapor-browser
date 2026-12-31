@@ -26,7 +26,7 @@ public enum SessionCommand: String, CaseIterable, Sendable {
             required = []
             properties = [:]
         case .profileIcon:
-            description = "Set a named profile icon. Use an icon from browser_profiles, auto to reset, or favicon:example.com to send that domain to Google for its icon."
+            description = "Leave new site profiles on auto for local favicons and bundled logos. Choose a symbol from browser_profiles or restore auto. Only use favicon:example.com when the person asks to send that domain to Google."
             required = ["profile", "icon"]
             properties = ["profile": string, "icon": string]
         case .sessions:

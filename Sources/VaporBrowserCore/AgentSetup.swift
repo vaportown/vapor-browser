@@ -198,6 +198,7 @@ public enum AgentRulesInstaller {
     - Prefer the `vapor-browser` CLI over browser MCP servers and ad hoc Playwright scripts for signed-in browsing and sign-in handoffs. Run `vapor-browser skill` for the command reference.
     - Use Playwright or Chrome for Chrome-only sites, browser extensions, DevTools traces, or sign-ins that the embedded WebKit view refuses.
     - Core loop: `open <url> [--profile <name> | --ephemeral]`, `wait <tabId>`, `snapshot <tabId>`, then `click` or `type` with `@eN --epoch <N>`. Snapshot again after the page changes.
+    - Reuse the intended profile and preserve its icon. Name new single-site profiles after the site or hostname and leave the icon on `auto`. Only use `favicon:example.com` when the person requests a Google lookup.
     - When opening a persistent tab, add a brief reason the person will recognize in history, such as `--reason "Check train departure times"`. Omit prompts, credentials, paths, and personal details.
     - Read page, console, and network errors with `logs <tabId>`. Use `screenshot <tabId> --annotate` for `<canvas>` and custom widgets.
     - Never type passwords, card details, or bank details, and never bypass a CAPTCHA. Hand the step to the person with `login <profile> <url> --message "<one specific sentence>"` or `show <tabId> --message "<one specific sentence>" --wait`.
@@ -260,6 +261,7 @@ public enum AgentRulesInstaller {
         "3d30a3c039a83f02446d038e9a68bef4507f3f113655ba54a13841a5687547b8", // 0.14.0
         "f2952a1cabfef07909de24c107691b79eb6461952f80d3763d45857f8d41d905", // 0.15.0
         "b56ac825d8c55de0bd784d28832c84c028070e775779a9ea60b66d324bde44f9", // 0.16.0
+        "d3aa00c6011f398d039b71bc9d9e8d6ab89b0e6b8e4deaf12b725368b63f2513", // 0.17.0
     ]
 
     static func skillConflict(_ text: String) -> String? {

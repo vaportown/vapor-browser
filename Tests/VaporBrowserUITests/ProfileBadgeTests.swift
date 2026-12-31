@@ -28,6 +28,113 @@ final class ProfileBadgeTests: XCTestCase {
         XCTAssertEqual(bar("data:text/plain,private"), "")
     }
 
+    func testAutomaticArtworkMatchesSitesWithoutPartialHostMatches() throws {
+        XCTAssertEqual(Set(ProfileBadges.siteMarks.keys), Set(ProfileSite.markNames))
+        XCTAssertTrue(Set(ProfileBadges.siteMarks.keys).isDisjoint(with: ProfileBadges.marks.keys))
+        guard case .favicon(_, true) = ProfileBadges.siteMarks["github"],
+              case .favicon(_, false) = ProfileBadges.siteMarks["ahrefs"] else {
+            return XCTFail("Give dark marks a light background and preserve bright marks on charcoal")
+        }
+        for (label, host, mark) in [
+            ("GitHub-work", "github.com", "github"), ("apple-developer", "developer.apple.com", "apple"),
+            ("hn", "news.ycombinator.com", "hackernews"), ("bsky", "bsky.app", "bluesky"),
+            ("WWW.LINKEDIN.COM", "linkedin.com", "linkedin"), ("threads", "www.threads.net", "threads"),
+            ("x", "x.com", "x"), ("Google Search Console", "search.google.com", "google-search-console"),
+        ] {
+            let site = ProfileSite(label)
+            XCTAssertTrue(site.matches(host: host), label)
+            XCTAssertEqual(site.mark, mark)
+            XCTAssertFalse(site.matches(host: host + ".example.org"), label)
+            XCTAssertFalse(site.matches(host: "signin." + host), label)
+        }
+        for label in ["octocat", "githubish", "github.com.example.org", "x-ray", "github-", "substack@work"] {
+            XCTAssertNil(ProfileSite(label).mark, label)
+        }
+        XCTAssertTrue(ProfileSite("example").matches(host: "app.example.co.uk"))
+        XCTAssertFalse(ProfileSite("example").matches(host: "example.other.com"))
+        XCTAssertFalse(ProfileSite("example.org").matches(host: "example.net"))
+        XCTAssertFalse(ProfileSite("docs.example.org").matches(host: "shop.example.org"))
+    }
+
+    func testOldAutomaticSlotsGetSitesAndRolesWithoutChangingSavedChoices() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let file = directory.appendingPathComponent("profile-icons.json")
+        let legacy = Data(#"""
+            {"desktop":{"choice":"auto","slot":19},
+             "agent:hn":{"choice":"auto","slot":1},
+             "agent:github":{"choice":"leaf","slot":3},
+             "agent:work":{"defaultGlyph":"work","slot":5,"choice":"auto"},
+             "agent:Atlas":{"choice":"auto","slot":4}}
+            """#.utf8)
+        try legacy.write(to: file)
+        let store = ProfileBadges(file: file)
+        store.fetch = { _ in XCTFail("Automatic must stay offline"); throw ProfileIconError.download }
+        store.register([.personal, .named("github"), .named("work"), .named("hn"), .named("Atlas")])
+        XCTAssertEqual(try Data(contentsOf: file), legacy)
+        XCTAssertEqual(store.artwork(for: .named("hn")), .mark("hackernews"))
+        XCTAssertEqual(store.artwork(for: .named("Atlas")), .monogram(.init(profileName: "Atlas")))
+        for (profile, symbol) in [(BrowserWorkspace.Profile.personal, "person"), (.named("work"), "work"), (.named("github"), "leaf")] {
+            guard case .symbol(let glyph) = store.artwork(for: profile) else { return XCTFail(profile.name) }
+            XCTAssertEqual(glyph.id, symbol)
+        }
+        try await store.set("auto", for: .named("github"))
+        XCTAssertEqual(store.artwork(for: .named("github")), .mark("github"))
+        XCTAssertEqual(store.badge(for: .named("github"))?.slot, 3)
+        store.register([.named("linkedin"), .named("default"), .named("codex:one"), .temporary])
+        XCTAssertEqual(store.artwork(for: .named("linkedin")), .mark("linkedin"))
+        XCTAssertNil(store.artwork(for: .named("codex:one")))
+        XCTAssertNil(store.artwork(for: .temporary))
+        XCTAssertEqual(store.badge(for: .named("hn"))?.slot, 1)
+        XCTAssertEqual(SiteMonogram(profileName: "qa:one").letter, "Q")
+        XCTAssertEqual(SiteMonogram(profileName: "東京").letter, "東")
+    }
+
+    func testCachedSiteAndNewVisitsRespectTheProfileAndManualOverrides() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let history = BrowserHistoryStore(databaseURL: directory.appendingPathComponent("history.sqlite"))
+        let file = directory.appendingPathComponent("profile-icons.json")
+        let profile = BrowserWorkspace.Profile.named("example")
+        let url = try XCTUnwrap(URL(string: "https://app.example.org/"))
+        let cached = try XCTUnwrap(HistoryIcon(rgba: Data(repeating: 200, count: 4096)))
+        let fresh = try XCTUnwrap(HistoryIcon(rgba: Data(repeating: 255, count: 4096)))
+        let session = HistorySession(id: "site", profile: profile.name, source: .agent)
+        try await history.recordVisit(session: session, id: "visit", url: url, title: "Example")
+        try await history.saveIcon(cached, for: "visit", session: session, url: url)
+
+        let store = ProfileBadges(file: file, history: history)
+        store.register([.personal, profile, .named("github")])
+        let deadline = ContinuousClock.now + .seconds(2)
+        while store.artwork(for: profile) != .favicon(cached), ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(store.artwork(for: profile), .favicon(cached))
+        XCTAssertEqual(store.badge(for: profile)?.choice, "auto")
+        XCTAssertNil(store.badge(for: profile)?.pixels)
+        for address in ["https://accounts.test.org", "https://example.org.evil.com", "https://app.example.org/oauth/callback",
+                        "https://mail.example.org", "http://app.example.org", "https://app.example.org:8443"] {
+            store.record(fresh, for: profile, url: try XCTUnwrap(URL(string: address)))
+            XCTAssertEqual(store.artwork(for: profile), .favicon(cached), address)
+        }
+        try await store.set("chart", for: profile)
+        store.record(fresh, for: profile, url: url)
+        guard case .symbol(let glyph) = store.artwork(for: profile) else { return XCTFail("Lost manual symbol") }
+        XCTAssertEqual(glyph.id, "chart")
+        try await store.set("auto", for: profile)
+        XCTAssertEqual(store.artwork(for: profile), .favicon(fresh))
+        let reopened = ProfileBadges(file: file, history: history)
+        reopened.register([profile])
+        reopened.record(fresh, for: profile, url: url)
+        reopened.fetch = { _ in cached }
+        try await reopened.set("favicon:example.org", for: profile)
+        reopened.record(fresh, for: profile, url: url)
+        XCTAssertEqual(reopened.artwork(for: profile), .favicon(cached))
+        try await reopened.set("auto", for: profile)
+        XCTAssertEqual(reopened.artwork(for: profile), .favicon(fresh))
+    }
+
     func testDomainsAndImagesAreBounded() throws {
         XCTAssertEqual(try ProfileFavicon.domain("Ahrefs.COM"), "ahrefs.com")
         for raw in ["", "co.uk", "host.local", "foo.internal", "docs.corp", "portal.unknownsuffix", "localhost", "127.0.0.1", "192.168.1.1",
@@ -60,7 +167,7 @@ final class ProfileBadgeTests: XCTestCase {
         let next = ProfileBadges(file: file)
         next.register([.personal, .named("first"), work])
         XCTAssertEqual(next.badge(for: work)?.slot, slot)
-        XCTAssertEqual(next.badge(for: work)?.glyph.id, "chart")
+        XCTAssertEqual(next.badge(for: work)?.choice, "chart")
         XCTAssertEqual(next.badge(for: .personal)?.icon, icon)
         try await next.set("auto", for: .personal)
         XCTAssertNil(next.badge(for: .personal)?.icon)

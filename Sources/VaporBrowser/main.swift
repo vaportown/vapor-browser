@@ -57,7 +57,8 @@ private func helpText() -> String {
       health                                Check daemon health
       profiles                              List known profiles and WKWebsiteDataStore UUIDs
       profile-icon <profile> <name|auto|favicon:example.com>
-                                            Choose an icon from profiles or send one domain to Google for its favicon
+                                            Use auto for local site icons or a symbol from profiles
+                                            favicon:example.com sends that domain to Google
       tabs [--profile <name>]               List open tabs
       history sessions --profile <name> [--session <id>] [--limit N] [--offset N]
       history search <query> (--profile <name> | --desktop) [--limit N] [--offset N]

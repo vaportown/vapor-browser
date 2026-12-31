@@ -179,6 +179,7 @@ bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vapor
 
 - Use the pinned `bunx --package https://github.com/vaportown/vlint/releases/download/v0.9.2/vaportown-vlint-0.9.2.tgz vlint map browse-from-address` to read the checkpoints. Run the same command with `walk browse-from-address` with full Xcode and inspect each PNG.
 - The journey renders the shipping AppKit window and `WKWebView` offscreen with a nonpersistent website store and simulated WebKit HTTP(S) responses. It opens a valid HTTP address, rejects an unsupported scheme at minimum window size, and opens a valid HTTPS page after the error. Keep focus and live accounts out of this fixture.
+- Map and walk `switch-browser-profiles` with the same pinned `vlint` command and full Xcode. Inspect the site logos, initials, and symbols in the wide and compact sidebars. Choose Chart for work and restore Automatic without leaving Personal. This replay uses synthetic profiles offscreen.
 - CI also verifies the packaged app opens an HTTP link through LaunchServices with a loopback server and an isolated bundle identifier. This smoke test (`python3 scripts/test-desktop-launch.py "$(swift build --show-bin-path)/vapor-browser"`) opens a window, so run it in CI, never in front of the owner's active screen.
 
 ## File upload verification

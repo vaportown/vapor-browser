@@ -825,6 +825,7 @@ final class TabHandle {
                 self?.phoneHeld == false && self?.committedVisit?.id == visit.id
             }
             guard let self, !phoneHeld, committedVisit?.id == visit.id, view.url == visit.url else { return }
+            if let icon { workspace?.recordProfileIcon(icon, for: profile, url: visit.url) }
             handoffSession.favicon = icon.map { (visit.url, $0) }
         }
     }

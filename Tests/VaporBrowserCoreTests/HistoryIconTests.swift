@@ -106,6 +106,49 @@ final class HistoryIconTests: XCTestCase {
         await history.waitForIndex()
         await reader.waitForIndex()
     }
+    // spec[verify view.browser.profile-isolated+2]
+    func testProfileLookupIsLocalAndOnlyReadsMatchingAgentVisits() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let database = directory.appendingPathComponent("history.sqlite")
+        let history = BrowserHistoryStore(databaseURL: database, embedding: { _ in nil })
+        let empty = try await history.cachedProfileIcon(for: "site") { _ in true }
+        XCTAssertNil(empty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: database.path))
+        let host = "example.com"
+        for bad in ["http://example.com", "https://localhost", "https://127.0.0.1", "https://example.local",
+                    "https://example.com:8080", "https://mail.example.com", "https://example.com/oauth/callback",
+                    "https://private:password@example.com", "https://co.uk"] {
+            XCTAssertNil(HistoryIcon.profileHost(try XCTUnwrap(URL(string: bad))), bad)
+        }
+        let desired = try XCTUnwrap(HistoryIcon(rgba: Data(repeating: 120, count: 4096)))
+        let other = try XCTUnwrap(HistoryIcon(rgba: Data(repeating: 255, count: 4096)))
+        let agent = HistorySession(id: "agent", profile: "site", source: .agent)
+        let second = HistorySession(id: "second", profile: "second", source: .agent)
+        let human = HistorySession(id: "human", profile: HistorySession.desktopProfile, source: .human)
+        for (id, session, address) in [
+            ("a", second, "https://example.com"), ("b", human, "https://example.com"),
+            ("c", agent, "http://example.com"), ("d", agent, "https://example.com:8443"),
+            ("e", agent, "https://other.com"),
+        ] {
+            let url = try XCTUnwrap(URL(string: address))
+            try await history.recordVisit(session: session, id: id, url: url, title: "Page")
+            try await history.saveIcon(other, for: id, session: session, url: url)
+        }
+        let absent = try await history.cachedProfileIcon(for: agent.profile) { $0 == host }
+        XCTAssertNil(absent)
+        let url = try XCTUnwrap(URL(string: "https://Example.com:443/path"))
+        try await history.recordVisit(session: agent, id: "f", url: url, title: "Example")
+        try await history.saveIcon(desired, for: "f", session: agent, url: url)
+        try await history.recordVisit(session: agent, id: "g", url: XCTUnwrap(URL(string: "https://other.com/login")), title: "Other")
+        let found = try await history.cachedProfileIcon(for: agent.profile) { $0 == host }
+        XCTAssertEqual(found, desired)
+        let secondIcon = try await history.cachedProfileIcon(for: second.profile) { $0 == host }
+        XCTAssertEqual(secondIcon, other)
+        let temporary = try await history.cachedProfileIcon(for: "ephemeral:one") { _ in true }
+        XCTAssertNil(temporary)
+    }
+
     func testMonogramUsesTheRegistrableDomainAndReadableColours() {
         let cases: [(String?, String?)] = [
             ("news.ycombinator.com", "Y"), ("dashboard.stripe.com", "S"), ("web.wechat.com", "W"),
@@ -136,6 +179,7 @@ final class HistoryIconTests: XCTestCase {
         let mark = { (x: Int, y: Int) in (6..<26).contains(x) && (6..<26).contains(y) }
         XCTAssertTrue(try icon { mark($0, $1) ? [0, 0, 0, 255] : [0, 0, 0, 0] }.needsLightPlate)
         XCTAssertTrue(try icon { mark($0, $1) ? [30, 30, 36, 255] : [255, 255, 255, 0] }.needsLightPlate)
+        XCTAssertTrue(try icon { mark($0, $1) ? [100, 100, 100, 255] : [0, 0, 0, 0] }.needsLightPlate)
         XCTAssertFalse(try icon { mark($0, $1) ? [255, 102, 0, 255] : [0, 0, 0, 0] }.needsLightPlate)
         XCTAssertFalse(try icon { _, _ in [0, 0, 0, 255] }.needsLightPlate, "A full-bleed icon keeps its own ground")
         XCTAssertFalse(try icon { mark($0, $1) ? [255, 255, 255, 255] : [0, 0, 0, 0] }.needsLightPlate)

@@ -147,7 +147,8 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
     package init(offscreen: Bool = false, size: NSSize = NSSize(width: 1120, height: 760)) {
         self.offscreen = offscreen
         badges = ProfileBadges(file: offscreen ? nil : ProfileIndexStore.defaultFileURL()
-            .deletingLastPathComponent().appendingPathComponent("profile-icons.json"))
+            .deletingLastPathComponent().appendingPathComponent("profile-icons.json"),
+            history: offscreen ? nil : .shared)
         window = HandoffWindow(contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
@@ -160,6 +161,7 @@ package final class BrowserWorkspace: NSObject, NSWindowDelegate {
         window.delegate = self
         window.contentView = chrome
         chrome.workspace = self
+        badges.didLoadIcon = { [weak chrome] in chrome?.updateIcon(for: $0) }
         window.shortcut = { [weak self] in self?.shortcut($0) ?? false }
         if offscreen { window.setFrameOrigin(NSPoint(x: -12000, y: -12000)) }
         else { window.center() }

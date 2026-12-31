@@ -67,8 +67,12 @@ enum ProfileFavicon {
               let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
               let w = info[kCGImagePropertyPixelWidth] as? Int, let h = info[kCGImagePropertyPixelHeight] as? Int,
               (1...256).contains(w), (1...256).contains(h),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        return bitmap(image)
+    }
+
+    static func bitmap(_ image: CGImage) -> HistoryIcon? {
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         let side = HistoryIcon.side
         var rgba = [UInt8](repeating: 0, count: side * side * 4)
         let rendered = rgba.withUnsafeMutableBytes { bytes in

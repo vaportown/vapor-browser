@@ -796,6 +796,15 @@ final class AgentSetupTests: XCTestCase {
 
     // MARK: - Wording
 
+    func testInstalledRulesAndSkillUseLocalProfileIconsByDefault() {
+        for text in [AgentRulesInstaller.managedBlock, VaporSkillDocument.markdown] {
+            XCTAssertTrue(text.contains("`auto`"))
+            XCTAssertTrue(text.contains("`favicon:example.com`"))
+            XCTAssertTrue(text.contains("Google lookup"))
+        }
+        XCTAssertTrue(VaporSkillDocument.markdown.contains("`profile-icon github auto`"))
+    }
+
     func testInstalledTextFollowsStyleRules() {
         let texts = [("managedBlock", AgentRulesInstaller.managedBlock), ("SKILL.md", VaporSkillDocument.markdown)]
         for (label, text) in texts {
