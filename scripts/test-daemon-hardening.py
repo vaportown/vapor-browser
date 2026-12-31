@@ -26,7 +26,7 @@ from ports import free_port
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path)
-parser.add_argument("--group", choices=("transport", "pages"))
+parser.add_argument("--group", choices=("transport", "pages", "editing", "requests"))
 args = parser.parse_args()
 binary = args.binary.resolve()
 assert binary.is_file(), f"Missing vapor-browser executable: {binary}"
@@ -139,8 +139,18 @@ def check_type_submit(tab):
     def type_into(target, text="sample", submit=True):
         return rpc({"type": {**target, "text": text, "submit": submit}})
 
-    # Both public callers must report the observed outcome, including a canceled Enter.
     on_enter = "field.onkeydown = e => { e.preventDefault(); form.requestSubmit(); }"
+    number = '<input type="number" name="q" value="12">'
+    if args.group != "requests":
+        check_editing(tab, evaluate, install, sent, type_into, on_enter, number)
+        print("PASS: typing preserves rejected values and respects page handling of Enter")
+    if args.group != "editing":
+        check_requests(tab, evaluate, install, sent, type_into, on_enter, number)
+        print("PASS: native form requests preserve the intended value and destination")
+
+
+def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
+    # Both public callers must report the observed outcome, including a canceled Enter.
     target = install(handler=on_enter)
     cli = subprocess.run(
         [str(binary), "type", tab, target["ref"], "sample", "--epoch", str(target["epoch"]), "--submit", "--url", base],
@@ -569,7 +579,6 @@ def check_type_submit(tab):
     """))
     assert not reply["ok"] and sent() == ["before"] and evaluate("!edits.length && !keys.length"), reply
 
-    number = '<input type="number" name="q" value="12">'
     slider = '<input type="range" name="q" min="0" max="10" value="2">'
     color = '<input type="color" name="q" value="#123456">'
     select = '<select name="q"><option value="L">London</option><option value="T">Tokyo</option></select>'
@@ -668,6 +677,8 @@ def check_type_submit(tab):
     reply = type_into(install(handler="field.oninput = () => { field.value = field.value.toUpperCase(); }"))
     assert reply["ok"] and sent() == ["SAMPLE"], reply
 
+
+def check_requests(tab, evaluate, install, sent, type_into, on_enter, number):
     # Use the fixture's origin for a direct fetch from a page handler.
     opened = rpc({"navigate": {"tabId": tab, "url": f"{fixture_root}/index.html"}})
     assert opened["ok"], opened
@@ -1166,6 +1177,17 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert opened["ok"], opened
         tab = opened["data"]["tabId"]
 
+        if args.group != "requests":
+            check_navigation(tab)
+        check_type_submit(tab)
+        if args.group != "editing":
+            check_pointer_click(tab)
+            print("PASS: hidden custom controls receive one page-local pointer click and stop on interruption")
+            check_hidden_capture(tab)
+            print("PASS: a hidden tab shows annotations for one capture without requesting animation frames")
+        rpc({"closeTab": {"tabId": tab}})
+
+    def check_navigation(tab):
         # Exercise the shipping CLI and RPC on the private daemon. An ephemeral tab
         # may discover capabilities but cannot persist a demonstration or start a replay.
         discover = subprocess.run([str(binary), "capabilities", tab, "--url", base],
@@ -1319,14 +1341,6 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
         assert bridged.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
         print("PASS: the daemon never writes screenshot paths; the CLI --out and the MCP bridge save locally")
 
-        check_type_submit(tab)
-        print("PASS: typing preserves rejected values and respects page handling of Enter")
-        check_pointer_click(tab)
-        print("PASS: hidden custom controls receive one page-local pointer click and stop on interruption")
-        check_hidden_capture(tab)
-        print("PASS: a hidden tab shows annotations for one capture without requesting animation frames")
-        rpc({"closeTab": {"tabId": tab}})
-
     log_path = Path(home) / "daemon.log"
     log = log_path.open("w")
     daemon = subprocess.Popen(
@@ -1348,7 +1362,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-hardening-") as home:
 
         if args.group in (None, "transport"):
             check_transport()
-        if args.group in (None, "pages"):
+        if args.group in (None, "pages", "editing", "requests"):
             check_pages()
     except BaseException:
         log.flush()

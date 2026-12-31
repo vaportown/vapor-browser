@@ -2,7 +2,7 @@
 # Copyright 2026 XTE Industries LLC
 # SPDX-License-Identifier: FSL-1.1-MIT
 
-"""Check profiles and the installed MCP launcher against a private daemon with no tabs."""
+"""Check a fresh profile list, the installed MCP launcher, and changes to saved logins."""
 import hashlib
 import json
 import os
@@ -27,6 +27,47 @@ base = f"http://127.0.0.1:{port}"
 def get(path):
     with urllib.request.urlopen(f"{base}{path}", timeout=10) as response:
         return response.status, json.loads(response.read())
+
+
+def check_system_profiles(home, cli, tool):
+    """Remove and restore a login while the same daemon serves open tabs."""
+    pool = home / ".config/vapor/pool.json"
+    pool.parent.mkdir(parents=True, exist_ok=True)
+    name = "claude:sample-2"
+
+    def save(*names):
+        staged = pool.with_suffix(".tmp")
+        staged.write_text(json.dumps({"accounts": [{"id": key} for key in names]}))
+        staged.replace(pool)
+
+    def command(*args):
+        answer = cli(*args)
+        assert answer.returncode == 0, (args, answer.stderr)
+        return json.loads(answer.stdout)
+
+    def profiles():
+        result = command("profiles")["profiles"]
+        assert result == tool("browser_profiles", {})["profiles"]
+        return {entry["profile"]: entry for entry in result}
+
+    save(name, "codex:unused")
+    assert set(profiles()) == {"default"}
+    first, second = [command("open", "about:blank", "--profile", name)["tabId"] for _ in range(2)]
+    saved = profiles()[name]
+    assert saved["openTabs"] == 2
+    save("claude:sample")
+    command("close", first)
+    assert profiles()[name]["openTabs"] == 1
+    command("close", second)
+    assert set(profiles()) == {"default"}
+    save(name)
+    restored = profiles()[name]
+    assert restored["openTabs"] == 0 and restored["storeId"] == saved["storeId"]
+    save()
+    assert set(profiles()) == {"default"}
+    pool.write_text("{")
+    assert profiles()[name]["storeId"] == saved["storeId"]
+    print("PASS: system profiles follow saved logins and keep open tabs and their original stores")
 
 
 def check_mcp_launcher(home):
@@ -207,6 +248,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-profiles-") as home:
         assert invalid.returncode == 1 and "credential ID" in invalid.stderr, invalid
 
         check_mcp_launcher(Path(home).resolve())
+        check_system_profiles(Path(home), cli, tool)
         time.sleep(1)
         assert daemon.poll() is None, f"daemon crashed after /profiles ({daemon.returncode})"
         status, health = get("/health")

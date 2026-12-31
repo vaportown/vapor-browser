@@ -287,6 +287,15 @@
           "image": "browser-system-profiles.png"
         },
         {
+          "action": "Remove the Claude login while the sidebar is open.",
+          "expect": "The Claude row disappears. The other two system profiles and the personal tab stay in place.",
+          "image": "browser-login-removed.png"
+        },
+        {
+          "action": "Add the same login again, then remove the Antigravity login during a request.",
+          "expect": "The Claude row returns once. The Antigravity request stays available until its tab closes."
+        },
+        {
           "action": "Receive a request, inspect Settings and History, and close a new personal tab.",
           "expect": "The request stays active in the same window. Closing the window cancels it."
         }
@@ -300,6 +309,8 @@
         "Sources/VaporBrowserUI/WorkspaceChrome.swift",
         "Sources/VaporBrowserUI/ProfileIconPicker.swift",
         "Sources/VaporBrowserUI/ProfileBadges.swift",
+        "Sources/VaporBrowserUI/SystemProfiles.swift",
+        "Sources/VaporBrowser/WebKitEngine.swift",
         "Sources/VaporBrowserUI/ProfileSite.swift",
         "Sources/VaporBrowserCore/HistoryIcon.swift",
         "Sources/VaporBrowserUI/BrowserWelcomeView.swift",
