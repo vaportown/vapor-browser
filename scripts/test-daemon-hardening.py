@@ -141,15 +141,23 @@ def check_type_submit(tab):
 
     on_enter = "field.onkeydown = e => { e.preventDefault(); form.requestSubmit(); }"
     number = '<input type="number" name="q" value="12">'
+    button = '<input name="q"><button>Send</button>'
+
+    # Run 52991015484 timed out after 300 s. Editing made about 940 calls to
+    # its daemon and requests made 260. Pair Enter with native form requests
+    # so each group makes about 600 calls. The full run keeps the same order.
+    if args.group != "editing":
+        check_enter(tab, evaluate, install, sent, type_into, on_enter, button)
+        print("PASS: Enter respects page handlers and sends at most once")
     if args.group != "requests":
-        check_editing(tab, evaluate, install, sent, type_into, on_enter, number)
-        print("PASS: typing preserves rejected values and respects page handling of Enter")
+        check_editing(evaluate, install, sent, type_into, on_enter, number, button)
+        print("PASS: typing preserves rejected values and respects the original submit button")
     if args.group != "editing":
         check_requests(tab, evaluate, install, sent, type_into, on_enter, number)
         print("PASS: native form requests preserve the intended value and destination")
 
 
-def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
+def check_enter(tab, evaluate, install, sent, type_into, on_enter, button):
     # Both public callers must report the observed outcome, including a canceled Enter.
     target = install(handler=on_enter)
     cli = subprocess.run(
@@ -287,7 +295,6 @@ def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
           field.onkeyup = () => sends.push('wrong field');
         """))
         assert not sent() and evaluate("keys.length === 1 && document.activeElement !== field"), reply
-    button = '<input name="q"><button>Send</button>'
     for change in [
         "button.disabled = true", "button.remove()", "button.replaceWith(button.cloneNode(true))",
         "button.type = 'button'", "button.before(button.cloneNode(true))",
@@ -411,6 +418,8 @@ def check_editing(tab, evaluate, install, sent, type_into, on_enter, number):
         assert direct_requests.count(f"/direct-{route}?q=sample&mode=preview") == 1, direct_requests
         assert not any(path.startswith("/direct-commit?") for path in direct_requests), direct_requests
 
+
+def check_editing(evaluate, install, sent, type_into, on_enter, number, button):
     # The same button can switch from preview to commit while a handler runs.
     preview = '<button name="mode" value="preview" formaction="/preview">Preview</button>'
     names = ("action", "target", "method", "enctype", "noValidate", "requestSubmit", "getAttribute")
