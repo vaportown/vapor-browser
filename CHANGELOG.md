@@ -2,9 +2,15 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
-## 0.17.1
+## 0.18.1
 
 - With `type --submit` and `browser_type`, Browser can stop a form submission when the page changes the typed value before WebKit sends it. If Browser cannot confirm what happened, check the page before retrying.
+
+## 0.18.0
+
+- **System profiles** and `vapor-browser profiles` show a Vapor login after you first use its browser profile.
+- When you remove a login, its profile disappears after the last tab closes. Adding the same login ID again brings back the profile with its site data.
+- If Browser can’t read Vapor’s local login list, you can see all saved profiles.
 
 ## 0.17.0
 

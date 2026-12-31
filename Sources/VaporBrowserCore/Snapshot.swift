@@ -604,10 +604,10 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       let submitted = false;
       let builtData = false;
       let entered;
+      let submission;
       const payloads = [];
-      let firstData;
+      let nativePayload;
       const capture = data => {
-        firstData ??= data;
         const before = data.getAll(name);
         const value = target.value;
         const expected = entered === undefined ? preserved(value) : value === entered;
@@ -615,10 +615,16 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           typeof item === 'string' && (tag === 'textarea' ? item.replace(/\\r\\n?/g, '\\n') : item) === value);
         // A changed first value can hide behind a later entry of the same name.
         // A native group of repeated names is fine if the page leaves it intact.
-        payloads.push(() => {
+        const intact = () => {
           const after = data.getAll(name);
           return present && before.length === after.length && before.every((item, i) => item === after[i]);
-        });
+        };
+        payloads.push(intact);
+        // A handler can read the form during submit, before WebKit includes the
+        // button. The first list after dispatch belongs to the native request.
+        if (!nativePayload && submission?.eventPhase === Event.NONE) {
+          nativePayload = {data, intact};
+        }
       };
       let otherForm = false;
       let invalid = false;
@@ -640,14 +646,16 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
       };
       let destination;
       let competing = false;
-      let submission;
       const otherSubmits = new WeakMap();
       const stopChanged = async () => {
         // A canceled submit followed by new FormData(form) is only a read.
         // Do not attach its verdict to another send, even on the same route.
+        const initialLists = payloads.length;
         if (!destination || competing || !submission?.isTrusted || submission.defaultPrevented ||
-            submission.submitter !== button || payloads.length !== 1 ||
-            typeof vaporSubmitID !== 'string') return false;
+            submission.submitter !== button || typeof vaporSubmitID !== 'string') return false;
+        // An earlier read can see a cleared field that the handler restores.
+        // Only stop a changed native request, with at most one extra read.
+        if (!nativePayload || nativePayload.intact() || initialLists > 2) return false;
         try {
           // A submit handler can disable its button or change its label. At this
           // point only the destination and method identify the navigation.
@@ -660,12 +668,13 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
           // native delegate can distinguish it from a replacement by digest.
           const encode = () => {
             if (originalRoute[4] === 'post' && originalRoute[5] !== 'application/x-www-form-urlencoded') return;
-            if (!firstData?.[Symbol.iterator]) return;
+            const requestData = nativePayload.data;
+            if (!requestData[Symbol.iterator]) return;
             let size = 0;
-            for (const [key, value] of firstData) {
+            for (const [key, value] of requestData) {
               if (typeof value !== 'string' || (size += key.length + value.length + 2) > 65536) return;
             }
-            const body = new URLSearchParams(firstData).toString();
+            const body = new URLSearchParams(requestData).toString();
             if (body.length > 65536) return;
             return originalRoute[4] === 'post' ? action.search.slice(1) + '\\n' + body : body;
           };
@@ -681,7 +690,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
               const url = new URL(event.destination.url);
               if ((source !== form && (!button || source !== button)) || !event.formData ||
                   url.origin !== action.origin || url.pathname !== action.pathname ||
-                  url.search !== action.search || payloads.length < 2 || expectedLists !== 1) {
+                  url.search !== action.search || payloads.length <= initialLists || expectedLists !== 1) {
                 competing = true;
                 return;
               }
@@ -703,7 +712,7 @@ public func typeRefJS(ref: String, text: String, submit: Bool = false) -> String
                     method !== originalRoute[4].toUpperCase() || action.origin !== request.origin ||
                     action.pathname !== request.pathname) return null;
                 claimed = true;
-                if (payloads.length === expectedLists) return vaporSubmitID;
+                if (initialLists === 1 && payloads.length === expectedLists) return vaporSubmitID;
                 // A page read can see the same cleared field. Match the frozen
                 // request, independent of the value in that later list.
                 if (payloads.length !== expectedLists + 1 || encoded === undefined ||

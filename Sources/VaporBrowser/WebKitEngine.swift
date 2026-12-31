@@ -983,12 +983,15 @@ private struct JSActionResponse: Decodable {
 private final class EngineMonitorHolder: @unchecked Sendable {
     var reaperTask: Task<Void, Never>?
     var memoryPressureSource: DispatchSourceMemoryPressure?
+    var logins: DispatchSourceFileSystemObject?
 
     func stop() {
         reaperTask?.cancel()
         reaperTask = nil
         memoryPressureSource?.cancel()
         memoryPressureSource = nil
+        logins?.cancel()
+        logins = nil
     }
 
     deinit {
@@ -1010,7 +1013,8 @@ public final class WebKitEngine: SessionBrowserEngine {
     var keepDockIcon = false
     weak var workspace: BrowserWorkspace? {
         didSet {
-            workspace?.profiles = profileNames
+            refreshProfiles()
+            workspace?.reloadProfiles = { [weak self] in self?.refreshProfiles() }
             workspace?.newAgentTab = { [weak self] profile in
                 Task { @MainActor in await self?.newWorkspaceTab(profile) }
             }
@@ -1018,7 +1022,20 @@ public final class WebKitEngine: SessionBrowserEngine {
     }
 
     private var profileNames: [String] {
-        knownProfiles.union(profileIndex.load().map(\.name)).filter { !StoreId.isEphemeralProfile($0) }.sorted()
+        let saved = knownProfiles.union(profileIndex.load().map(\.name))
+        return systemProfiles.visible(saved, open: Set(ledger.listTabs(profile: nil).map(\.profile)))
+    }
+
+    private func refreshProfiles() {
+        guard let workspace else { return }
+        if monitors.logins == nil {
+            monitors.logins = systemProfiles.observe { [weak self] in
+                guard let self, self.workspace?.visible == true else { return }
+                self.refreshProfiles()
+            }
+        }
+        let names = profileNames
+        if workspace.profiles != names { workspace.profiles = names }
     }
 
     private func newWorkspaceTab(_ profile: BrowserWorkspace.Profile) async {
@@ -1045,6 +1062,7 @@ public final class WebKitEngine: SessionBrowserEngine {
     private let reaperPolicy: TabReaperPolicy
     let workflowLibrary = WorkflowLibrary()
     private let profileIndex: ProfileIndexStore
+    private let systemProfiles = SystemProfiles()
     private let monitors = EngineMonitorHolder()
     /// Passkeys of persistent profiles, in the login keychain.
     let passkeyStore: any PasskeyStore = KeychainPasskeyStore()
@@ -1215,9 +1233,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             passkeyStore: passkeyStore
         )
         handle.workspace = workspace
-        if !ephemeral, workspace?.profiles.contains(record.profile) == false {
-            workspace?.profiles = profileNames
-        }
+        if !ephemeral, workspace?.profiles.contains(record.profile) == false { refreshProfiles() }
         handle.onCloseTab = { [weak self, weak handle] in
             guard let self, let handle, tabs[handle.tabId] === handle else { return }
             _ = try? closeTabSync(tabId: handle.tabId)
@@ -1627,6 +1643,7 @@ public final class WebKitEngine: SessionBrowserEngine {
             handle.window.close()
             updateActivationPolicyIfNoWindowsVisible()
         }
+        if SystemProfiles.isSystem(record.profile) { refreshProfiles() }
         return BrowserTabInfo(record: record)
     }
 
@@ -1875,12 +1892,12 @@ public final class WebKitEngine: SessionBrowserEngine {
 
     /// Returns a summary of known profiles, their deterministic store UUIDs, and open tab counts.
     public func profilesSummary() async -> JSONValue {
+        let persistedIdentifiers = await WKWebsiteDataStore.allDataStoreIdentifiers
         let openTabs = ledger.listTabs(profile: nil)
         var countsByProfile: [String: Int] = [:]
         for tab in openTabs {
             countsByProfile[tab.profile, default: 0] += 1
         }
-        let persistedIdentifiers = await WKWebsiteDataStore.allDataStoreIdentifiers
         let persistedSet = Set(persistedIdentifiers)
 
         let sortedProfiles = profileNames

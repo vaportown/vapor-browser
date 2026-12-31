@@ -786,6 +786,25 @@ def check_requests(tab, evaluate, install, sent, type_into, on_enter, number):
                   queueMicrotask(() => new FormData(form));
                 }, {once:true});
             """),
+            ("inline-empty-read", """
+                form.addEventListener('submit', () => {
+                  field.value = '';
+                  new FormData(form);
+                }, {once:true});
+            """),
+            ("inline-read-first", """
+                form.addEventListener('submit', () => {
+                  new FormData(form);
+                  field.value = '';
+                }, {once:true});
+            """),
+            ("inline-restored", """
+                form.addEventListener('submit', () => {
+                  field.value = '';
+                  new FormData(form);
+                  field.value = 'sample';
+                }, {once:true});
+            """),
             ("top-empty-read", """
                 form.removeAttribute('target');
                 form.addEventListener('submit', () => {
@@ -817,8 +836,10 @@ def check_requests(tab, evaluate, install, sent, type_into, on_enter, number):
             path = f"/guard-{method}-{phase}"
             rows = expected[path] = []
             controls = '<input name="q"><input type="hidden" name="k" value="kept">'
+            named = phase.startswith("inline-")
+            button_value = "&intent=send" if named else ""
             if phase != "implicit":
-                controls += '<button>Send</button>'
+                controls += '<button name="intent" value="send">Send</button>' if named else '<button>Send</button>'
             target = install(controls, f"""
               document.body.insertAdjacentHTML('beforeend','<iframe hidden name="sink"></iframe>');
               form.target = 'sink';
@@ -833,7 +854,9 @@ def check_requests(tab, evaluate, install, sent, type_into, on_enter, number):
                         break
                     time.sleep(.02)
                 assert evaluate(loaded), path
+            started = time.monotonic()
             reply = type_into(target)
+            elapsed_ms = round((time.monotonic() - started) * 1000)
             assert len(sent()) == 1 and evaluate("!field.disabled"), (path, reply)
             if phase in ("intact", "repeated"):
                 assert reply["data"]["submission"] == "submitted", (path, reply)
@@ -842,8 +865,15 @@ def check_requests(tab, evaluate, install, sent, type_into, on_enter, number):
                 if phase.endswith("sibling"):
                     # Same method, route and bytes as the vetoed send, but a different destination frame.
                     rows.append("q=edited&k=kept")
-                reason = "may have sent" if phase == "canceled" else "stopped the form submission"
-                assert not reply["ok"] and reason in str(reply), (path, reply)
+                if phase == "inline-restored":
+                    rows.append("q=sample&k=kept" + button_value)
+                reason = "may have sent" if phase in ("canceled", "inline-restored") else "stopped the form submission"
+                if reply["ok"] or reason not in str(reply):
+                    with guard_changed:
+                        guard_changed.wait_for(lambda: len(guard_rows.get(path, [])) > len(rows), 2)
+                        received = len(guard_rows.get(path, []))
+                    raise AssertionError((path, reply, "expected", reason, "elapsed_ms", elapsed_ms,
+                                          "expected requests", len(rows), "received", received))
                 with guard_changed:
                     assert guard_changed.wait_for(lambda: len(guard_rows.get(path, [])) >= len(rows), 5)
                     assert guard_rows.get(path, []) == rows, (path, guard_rows)
@@ -854,7 +884,7 @@ def check_requests(tab, evaluate, install, sent, type_into, on_enter, number):
                 target.update(ref=snapshot["elements"][0]["ref"], epoch=snapshot["epoch"])
                 correction = type_into(target, "corrected")
                 assert correction["data"]["submission"] == "submitted" and len(sent()) == 2, (path, correction)
-                rows.append("q=corrected&k=kept")
+                rows.append("q=corrected&k=kept" + button_value)
             with guard_changed:
                 assert guard_changed.wait_for(lambda: len(guard_rows.get(path, [])) >= len(rows), 5), path
                 assert guard_rows == expected, (path, guard_rows)
