@@ -2,6 +2,11 @@
 
 All notable changes to Vapor Browser are documented in this file.
 
+## 0.18.2
+
+- If a request starts between a site check and a scroll, Browser waits for the response within the same five-second limit. A successful response lets the scroll proceed once. A rate limit stops the scroll and preserves the site's wait time.
+- A read that stops because a request is pending reports `pending_site_request`. Check the wait time with `vapor-browser op health --profile <name>`. Add `--recover` to the original read command with its key to retrieve the outcome without repeating the read.
+
 ## 0.18.1
 
 - With `type --submit` and `browser_type`, Browser can stop a form submission when the page changes the typed value before WebKit sends it. If Browser cannot confirm what happened, check the page before retrying.

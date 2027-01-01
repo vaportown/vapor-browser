@@ -30,37 +30,47 @@ extension WebKitEngine {
     ) async throws -> ScrollResult {
         let req = try request.validated()
         return try await withBusyTab(tabId: req.tabId) { tab in
-            let ticket = try await scope?.traffic.beforeScroll(on: tab)
-            if ticket != nil, (try? self.requireTabHandle(tabId: req.tabId)) !== tab {
-                throw PendingSiteRequest()
-            }
-            let rawResult = try await tab.webView.callAsyncJavaScript(
-                Self.virtualizedScrollJS,
-                arguments: [
-                    "tabId": req.tabId,
-                    "expectedOrigin": scope?.origin ?? "",
-                    "ticket": ticket ?? "",
-                    "direction": req.direction,
-                    "pages": req.pages,
-                    "count": req.count,
-                    "selector": req.selector ?? "",
-                    "countSelector": req.countSelector ?? "",
-                    "settleMs": req.settleMs,
-                    "appearVisible": appearVisible,
-                ],
-                in: nil,
-                contentWorld: .page
-            )
-            guard let jsonString = rawResult as? String,
-                  let envelope = try? JSONDecoder().decode(ScrollJSEnvelope.self, from: Data(jsonString.utf8))
-            else {
-                throw SiteCapabilityProblem("Unexpected JavaScript response from offscreen scroll step.")
-            }
-            if !envelope.ok {
-                if envelope.pending == true {
-                    try scope?.traffic.check(tab)
+            // A page request can start between the native check and the scroll.
+            // Recheck before moving, with one deadline across all preparations.
+            let deadline = ContinuousClock.now + .seconds(5)
+            var previous: String?
+            let envelope: ScrollJSEnvelope
+            while true {
+                let ticket = try await scope?.traffic.beforeScroll(on: tab, replacing: previous, until: deadline)
+                if ticket != nil, (try? self.requireTabHandle(tabId: req.tabId)) !== tab {
                     throw PendingSiteRequest()
                 }
+                let rawResult = try await tab.webView.callAsyncJavaScript(
+                    Self.virtualizedScrollJS,
+                    arguments: [
+                        "tabId": req.tabId,
+                        "expectedOrigin": scope?.origin ?? "",
+                        "ticket": ticket ?? "",
+                        "direction": req.direction,
+                        "pages": req.pages,
+                        "count": req.count,
+                        "selector": req.selector ?? "",
+                        "countSelector": req.countSelector ?? "",
+                        "settleMs": req.settleMs,
+                        "appearVisible": appearVisible,
+                    ],
+                    in: nil,
+                    contentWorld: .page
+                )
+                guard let jsonString = rawResult as? String,
+                      let reply = try? JSONDecoder().decode(ScrollJSEnvelope.self, from: Data(jsonString.utf8))
+                else {
+                    throw SiteCapabilityProblem("Unexpected JavaScript response from offscreen scroll step.")
+                }
+                guard reply.pending == true else {
+                    envelope = reply
+                    break
+                }
+                try scope?.traffic.check(tab)
+                guard let ticket, req.count == 1 else { throw PendingSiteRequest() }
+                previous = ticket
+            }
+            if !envelope.ok {
                 throw SiteCapabilityProblem(envelope.error ?? "Scroll operation failed in tab '\(req.tabId)'.")
             }
             guard let result = envelope.result else {

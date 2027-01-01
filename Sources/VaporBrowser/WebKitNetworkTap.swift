@@ -175,9 +175,11 @@ enum WebKitNetworkTap {
     /// A page can start a request before an operation begins. Wait for its
     /// response notice, even when the optional sample window has elapsed.
     /// A native deadline also bounds an unresponsive page or renderer.
-    static func prepareScroll(in webView: WKWebView) async -> String? {
+    static func prepareScroll(
+        in webView: WKWebView, replacing previous: String?, until deadline: ContinuousClock.Instant
+    ) async -> String? {
+        guard .now < deadline else { return nil }
         let ticket = UUID().uuidString
-        let deadline = ContinuousClock.now + .seconds(5)
         let (replies, result) = AsyncStream<Bool>.makeStream()
         let timeout = Task {
             try await Task.sleep(until: deadline, clock: .continuous)
@@ -185,8 +187,8 @@ enum WebKitNetworkTap {
         }
         defer { timeout.cancel(); result.finish() }
         webView.callAsyncJavaScript(
-            "return await window.__vaporNetTapInstalled.prepareScroll(ticket);",
-            arguments: ["ticket": ticket], in: nil, in: .page
+            "return await window.__vaporNetTapInstalled.prepareScroll(ticket, previous);",
+            arguments: ["ticket": ticket, "previous": previous ?? ""], in: nil, in: .page
         ) { response in
             if case .success(let value) = response { result.yield(value as? Bool == true) }
             result.finish()
@@ -222,9 +224,10 @@ enum WebKitNetworkTap {
       let batch = null;
       // Initial fetch and XHR calls have no action batch. Keep just a
       // count and one waiter. Any new request invalidates a prepared scroll.
-      let active = 0, onIdle = null, prepared = null;
+      let active = 0, onIdle = null, prepared = null, invalidated = null;
       const track = () => {
         ++active;
+        if (prepared) invalidated = prepared;
         prepared = null;
         let done = false, finish;
         if (batch) {
@@ -263,8 +266,11 @@ enum WebKitNetworkTap {
           }
         };
       };
-      Object.defineProperty(begin, 'prepareScroll', {value: ticket => {
+      Object.defineProperty(begin, 'prepareScroll', {value: (ticket, previous) => {
         if (onIdle || typeof ticket !== 'string' || ticket.length !== 36) return false;
+        // Only this document can replace an unused ticket lost to new traffic.
+        if (previous && previous !== invalidated) return false;
+        invalidated = prepared = null;
         if (!active) { prepared = ticket; return true; }
         return new Promise(resolve => {
           const complete = ready => {
