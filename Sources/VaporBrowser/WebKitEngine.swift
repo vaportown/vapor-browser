@@ -574,6 +574,7 @@ final class TabHandle {
     var diagnostics = TabDiagnosticBuffer(capacity: 100)
     var networkTapExchanges: [NetworkTapExchange] = []
     var networkTapNextSequence: UInt64 = 1
+    let networkTapReaders = NSHashTable<CapabilityPageTraffic>(options: [.weakMemory, .objectPointerPersonality])
     lazy var ephemeralCapturePacing = EphemeralCapturePacing()
     private var networkTapAttachment: (any TabNetworkTapAttachment)?
     var lastActiveAtMs: UInt64

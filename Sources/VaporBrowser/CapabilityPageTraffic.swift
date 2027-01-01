@@ -13,6 +13,7 @@ final class CapabilityPageTraffic {
     private var firstActionSequence: UInt64?
     private var origin: String?
     private var inspectedThrough: UInt64 = 0
+    private var refusal: (stop: CapabilityHTTPStop, through: UInt64)?
     private var matches: ((NetworkTapExchange) -> Bool)?
     private var collecting: ((NetworkTapExchange) -> Bool)?
     /// Responses kept by `collecting`, oldest first, within the tap's own limits.
@@ -34,6 +35,7 @@ final class CapabilityPageTraffic {
 
     func bind(origin: String, to tab: TabHandle) throws {
         if self.origin == nil { self.origin = origin }
+        tab.networkTapReaders.add(self)
         try check(tab)
     }
 
@@ -45,19 +47,21 @@ final class CapabilityPageTraffic {
         return "if (location.origin !== \(literal)) throw new Error('The page changed.');\n" + script
     }
 
-    func beforeAction(on tab: TabHandle) async throws {
+    func beforeAction(on tab: TabHandle, until deadline: ContinuousClock.Instant? = nil) async throws {
         try check(tab)
         if let nextAction, nextAction > .now {
-            try await Task.sleep(until: nextAction, clock: .continuous)
+            try await Task.sleep(until: min(nextAction, deadline ?? nextAction), clock: .continuous)
         }
         try check(tab)
         firstActionSequence = firstActionSequence ?? tab.networkTapNextSequence
         nextAction = .now + .milliseconds(500)
     }
 
-    func beforeScroll(on tab: TabHandle) async throws -> String {
-        try await beforeAction(on: tab)
-        let ticket = await WebKitNetworkTap.prepareScroll(in: tab.webView)
+    func beforeScroll(
+        on tab: TabHandle, replacing previous: String?, until deadline: ContinuousClock.Instant
+    ) async throws -> String {
+        try await beforeAction(on: tab, until: deadline)
+        let ticket = await WebKitNetworkTap.prepareScroll(in: tab.webView, replacing: previous, until: deadline)
         // Apply any refusal delivered while waiting, even on timeout.
         try check(tab)
         guard let ticket else { throw PendingSiteRequest() }
@@ -72,29 +76,33 @@ final class CapabilityPageTraffic {
             throw SiteCapabilityProblem("The tab changed sites. Verify the page before continuing.")
         }
         try tab.delegate.checkMainFrameResponse()
+        for item in tab.networkTapExchanges { inspect(item) }
+        if let refusal {
+            // A throttle can arrive before the operation declares its endpoints.
+            // A reused tab must not return a response from before that refusal.
+            self.refusal = nil
+            tab.networkTapExchanges.removeAll { $0.sequence <= refusal.through }
+            collected.removeAll { $0.sequence <= refusal.through }
+            throw refusal.stop
+        }
+    }
+
+    /// The tap also calls this on eviction. Keep the strongest stop and the
+    /// latest rejected sequence even when the response body leaves the ring.
+    func inspect(_ item: NetworkTapExchange) {
+        guard item.sequence > inspectedThrough else { return }
+        inspectedThrough = item.sequence
+        if collecting?(item) == true { collect(item) }
         // WebKitNetworkTap admits same-site fetch and XHR responses only.
         // Respect explicit throttles even during initial load. For other status
         // codes ignore unrelated background traffic from before the operation.
-        var refusals: [CapabilityHTTPStop] = []
-        var rejectedThrough: UInt64?
-        for item in tab.networkTapExchanges where item.sequence > inspectedThrough {
-            inspectedThrough = item.sequence
-            if collecting?(item) == true { collect(item) }
-            let relevant = matches?(item) == true || (firstActionSequence.map { item.sequence >= $0 } == true
-                && (try? LearnedWorkflow.origin(of: URL(string: item.url))) == origin)
-            guard relevant || item.status == 429 || item.retryAfterMs != nil,
-                  !ignoresRefusal(item),
-                  let stop = CapabilityHTTPStop.response(item) else { continue }
-            refusals.append(stop)
-            rejectedThrough = item.sequence
-        }
-        if let stop = CapabilityHTTPStop.strongestStop(refusals), let last = rejectedThrough {
-            // A throttle can arrive before the operation declares its endpoints.
-            // A reused tab must not return a response from before that refusal.
-            tab.networkTapExchanges.removeAll { $0.sequence <= last }
-            collected.removeAll { $0.sequence <= last }
-            throw stop
-        }
+        let relevant = matches?(item) == true || (firstActionSequence.map { item.sequence >= $0 } == true
+            && (try? LearnedWorkflow.origin(of: URL(string: item.url))) == origin)
+        guard relevant || item.status == 429 || item.retryAfterMs != nil,
+              !ignoresRefusal(item),
+              let stop = CapabilityHTTPStop.response(item) else { return }
+        let strongest = refusal.flatMap { CapabilityHTTPStop.strongestStop([$0.stop, stop]) } ?? stop
+        refusal = (strongest, item.sequence)
     }
 
     // A manifest can name a page service that refuses every request in this browser.

@@ -669,10 +669,11 @@ public actor SiteCapabilityStore {
                     }
                     if error is CancellationError { return nil }
                     let stop = error as? CapabilityHTTPStop
+                    let reason = error is PendingSiteRequest ? "pending_site_request" : "driver_error"
                     let failed = CapabilityReceipt(
                         key: request.key, capability: manifest.id, revisionDigest: package.revisionDigest,
                         profile: normalizedProfile, origin: primaryOrigin, state: .failed,
-                        reason: stop?.reason ?? "driver_error", retryAfterMs: stop?.retryAfterMs
+                        reason: stop?.reason ?? reason, retryAfterMs: stop?.retryAfterMs
                     )
                     return try await self.historyStore.finishCapabilityRead(
                         failed, signature: signature, permit: permit, nowMs: self.clock()
@@ -1045,6 +1046,8 @@ public actor SiteCapabilityStore {
                         )
                     } catch let stop as CapabilityHTTPStop {
                         throw stop
+                    } catch let pending as PendingSiteRequest {
+                        throw pending
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
