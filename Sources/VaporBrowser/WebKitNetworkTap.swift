@@ -160,14 +160,13 @@ enum WebKitNetworkTap {
                 retryAfterMs: CapabilityHTTPStop.delay(body["retryAfter"] as? String)
             )
             owner.networkTapExchanges.append(exchange)
-            if owner.networkTapExchanges.count > WebKitNetworkTap.maxRingEntries {
-                let overflow = owner.networkTapExchanges.count - WebKitNetworkTap.maxRingEntries
-                owner.networkTapExchanges.removeFirst(overflow)
-            }
             var totalBytes = owner.networkTapExchanges.reduce(0) { $0 + $1.responseBody.utf8.count }
-            while totalBytes > NetworkTapExchange.maxTotalBufferBytes && owner.networkTapExchanges.count > 1 {
+            while owner.networkTapExchanges.count > WebKitNetworkTap.maxRingEntries
+                || totalBytes > NetworkTapExchange.maxTotalBufferBytes {
                 let dropped = owner.networkTapExchanges.removeFirst()
                 totalBytes -= dropped.responseBody.utf8.count
+                // A burst can fill the ring between two checks of a pending scroll.
+                for reader in owner.networkTapReaders.allObjects { reader.inspect(dropped) }
             }
         }
     }

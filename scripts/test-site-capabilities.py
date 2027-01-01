@@ -101,7 +101,8 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
             provider_calls.append(parsed.path)
             if "slow" in query:
                 time.sleep(0.9)
-            self._send(200, "application/json", b'{"errors":[{"extensions":{"code":"RATE_LIMITED"}}]}',
+            self._send(429 if "burst" in query else 200, "application/json",
+                       b'{"errors":[{"extensions":{"code":"RATE_LIMITED"}}]}',
                        {"Retry-After": "105"})
             return
 
@@ -167,6 +168,13 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
                     "loadxhr": "const r=new XMLHttpRequest(); r.open('GET','/api-pause?slow=1'); r.send()",
                     "loadlate": "const r=new XMLHttpRequest(); r.open('GET','/api-pause',false); r.send()",
                     "loadfast": ready,
+                    # Fill the sample ring before native code can check the invalidated scroll.
+                    "loadburst": """
+                      const pause = new XMLHttpRequest();
+                      pause.open('GET', '/api-pause?burst=1', false);
+                      pause.send();
+                      for (let i = 0; i < 32; ++i) { %s; }
+                    """ % ready,
                     "loadswap": ready + "; location.replace('/swapped')",
                     "loadbusy": ready,
                     "loadok": "fetch('/delayed')",
@@ -174,7 +182,7 @@ class LoopbackSiteHandler(http.server.BaseHTTPRequestHandler):
                     "loadrefusal": "fetch('/api-pause?slow=1')",
                     "loadstall": "fetch('/delayed?stall=1')",
                 }[kind]
-                if kind in ("loadlate", "loadrace", "loadrefusal", "loadfast", "loadswap", "loadbusy"):
+                if kind in ("loadlate", "loadrace", "loadrefusal", "loadfast", "loadburst", "loadswap", "loadbusy"):
                     # Start a request after approval, before moving the page.
                     # A synchronous XHR can finish in this same interval.
                     send = """
@@ -1249,7 +1257,7 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 assert provider_calls == ["/limited"], (kind, provider_calls)
             expected = "service_error" if kind == "page" else "rate_limited"
             assert refusal["state"] == "failed" and refusal["reason"] == expected, (kind, refusal)
-            api_pause = kind in ("api", "inlineapi", "loadfetch", "loadxhr", "loadlate", "loadrefusal")
+            api_pause = kind in ("api", "inlineapi", "loadfetch", "loadxhr", "loadlate", "loadrefusal", "loadburst")
             delay = 105_000 if api_pause else 90_000
             assert refusal.get("retryAfterMs") == delay, refusal
             assert refusal.get("output") is None
@@ -1270,14 +1278,15 @@ with tempfile.TemporaryDirectory(prefix="vapor-browser-site-caps-") as home:
                 assert "paused" in result.stderr and not out.exists(), result
                 cli("close", held)
             expected_path = "/api-pause" if api_pause else "/overloaded" if kind == "page" else "/limited"
-            assert provider_calls == [expected_path], (kind, provider_calls)
+            expected_calls = [expected_path] + (["/ready"] * 32 if kind == "loadburst" else [])
+            assert provider_calls == expected_calls, (kind, provider_calls)
             print(f"PASS: {kind} refusal and cooldown", flush=True)
 
         # Keep the refusal cases and MCP checks in order because they share
         # provider_calls. Their profiles are separate from the feed and writer.
         def check_refusals_and_viewers():
             for kind in ["page", "tap", "api", "loadfetch", "loadxhr", "loadlate", "loadok", "loadrace",
-                         "loadrefusal", "loadfast", "loadswap", "loadbusy", "loadstall", "warm",
+                         "loadrefusal", "loadfast", "loadburst", "loadswap", "loadbusy", "loadstall", "warm",
                          "inline", "inlineapi", "buttons", "slowfetch", "slowxhr",
                          "slowok", "slowstall", "redirect", "paced", "followers", "invitable"]:
                 if stopping.is_set():
